@@ -1,0 +1,587 @@
+{
+  "executed_at": "2026-11-30T13:13:11.657886+00:00",
+  "scope": "两份安全参考 JSON Schema 的结构与格式校验；非生产系统渗透或端到端测试",
+  "schema_count": 2,
+  "case_count": 52,
+  "passed": 52,
+  "failed": 0,
+  "cases": [
+    {
+      "id": "BC-001",
+      "schema": "device_capability",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "原演示设备迁移版本后仍可验证，不代表真实设备获准",
+      "error_paths": []
+    },
+    {
+      "id": "BC-002",
+      "schema": "entitlement_lot",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "原演示权益迁移版本后仍可验证",
+      "error_paths": []
+    },
+    {
+      "id": "BC-003",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "拒绝根对象未知字段",
+      "error_paths": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "BC-004",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "拒绝嵌套未知字段",
+      "error_paths": [
+        "identity",
+        "identity"
+      ]
+    },
+    {
+      "id": "BC-005",
+      "schema": "device_capability",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "边界允许 128 个 Unicode 字符",
+      "error_paths": []
+    },
+    {
+      "id": "BC-006",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "超长名称拒绝",
+      "error_paths": [
+        "identity/manufacturer"
+      ]
+    },
+    {
+      "id": "BC-007",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "空必要名称拒绝",
+      "error_paths": [
+        "identity/manufacturer"
+      ]
+    },
+    {
+      "id": "BC-008",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "bool 不等同整数",
+      "error_paths": [
+        "capability_version"
+      ]
+    },
+    {
+      "id": "BC-009",
+      "schema": "device_capability",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "安全整数边界可表示；业务版本上限仍另验",
+      "error_paths": []
+    },
+    {
+      "id": "BC-010",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "超安全整数拒绝",
+      "error_paths": [
+        "capability_version"
+      ]
+    },
+    {
+      "id": "BC-011",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "版本从 1 开始",
+      "error_paths": [
+        "capability_version"
+      ]
+    },
+    {
+      "id": "BC-012",
+      "schema": "device_capability",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "证据引用边界允许",
+      "error_paths": []
+    },
+    {
+      "id": "BC-013",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "证据引用超过单文档预算拒绝",
+      "error_paths": [
+        "certification/evidence_ids"
+      ]
+    },
+    {
+      "id": "BC-014",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "说明数组数量拒绝",
+      "error_paths": [
+        "deployment/limitations"
+      ]
+    },
+    {
+      "id": "BC-015",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "说明字段长度拒绝",
+      "error_paths": [
+        "command_safety/physical_effect_note"
+      ]
+    },
+    {
+      "id": "BC-016",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "FormatChecker 拒绝不存在日期",
+      "error_paths": [
+        "certification/reviewed_at"
+      ]
+    },
+    {
+      "id": "BC-017",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "合同要求 UTC Z 表示",
+      "error_paths": [
+        "certification/reviewed_at",
+        "certification/reviewed_at"
+      ]
+    },
+    {
+      "id": "BC-018",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "保留禁止绕过联锁",
+      "error_paths": [
+        "command_safety/remote_interlock_bypass_allowed"
+      ]
+    },
+    {
+      "id": "BC-019",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "保留禁止 retained 启动",
+      "error_paths": [
+        "command_safety/retained_one_shot_start"
+      ]
+    },
+    {
+      "id": "BC-020",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "未认证演示设备不能自动结算",
+      "error_paths": [
+        "certification/status",
+        "certification/evidence_ids",
+        "interface/vendor_permission",
+        "interface/operations/start",
+        "run_evidence/command_to_run_correlation"
+      ]
+    },
+    {
+      "id": "BC-021",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "旧版本不被静默当成新契约",
+      "error_paths": [
+        "contract_version"
+      ]
+    },
+    {
+      "id": "BC-022",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "货币或次数不可为 bool",
+      "error_paths": [
+        "measure"
+      ]
+    },
+    {
+      "id": "BC-023",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "拒绝小数次数",
+      "error_paths": [
+        "measure"
+      ]
+    },
+    {
+      "id": "BC-024",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "拒绝负发放量",
+      "error_paths": [
+        "measure"
+      ]
+    },
+    {
+      "id": "BC-025",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "聚合版本整数上界",
+      "error_paths": [
+        "aggregate_version"
+      ]
+    },
+    {
+      "id": "BC-026",
+      "schema": "entitlement_lot",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "单文档门店范围边界",
+      "error_paths": []
+    },
+    {
+      "id": "BC-027",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "门店范围超预算",
+      "error_paths": [
+        "scope/site_ids"
+      ]
+    },
+    {
+      "id": "BC-028",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "程序列表超预算",
+      "error_paths": [
+        "scope/program_ids"
+      ]
+    },
+    {
+      "id": "BC-029",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "重复关联拒绝",
+      "error_paths": [
+        "scope/site_ids"
+      ]
+    },
+    {
+      "id": "BC-030",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "时区文本长度拒绝",
+      "error_paths": [
+        "display_timezone"
+      ]
+    },
+    {
+      "id": "BC-031",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "非现金本金无穷到期拒绝",
+      "error_paths": [
+        "valid_until"
+      ]
+    },
+    {
+      "id": "BC-032",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "标识受固定 ASCII 协议约束",
+      "error_paths": [
+        "tenant_id",
+        "tenant_id"
+      ]
+    },
+    {
+      "id": "BC-033",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "标识换行拒绝",
+      "error_paths": [
+        "tenant_id",
+        "tenant_id"
+      ]
+    },
+    {
+      "id": "BC-034",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "全角混淆标识拒绝",
+      "error_paths": [
+        "tenant_id",
+        "tenant_id"
+      ]
+    },
+    {
+      "id": "BC-035",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "未开放跨发行主体通兑",
+      "error_paths": [
+        "scope/cross_issuer_redemption"
+      ]
+    },
+    {
+      "id": "BC-036",
+      "schema": "entitlement_lot",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "保留现金本金不自动过期语义",
+      "error_paths": []
+    },
+    {
+      "id": "BC-037",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "冻结投影分页预算",
+      "error_paths": [
+        "hold_projection"
+      ]
+    },
+    {
+      "id": "BC-038",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "拒绝原正则 $ 曾接受的末尾换行",
+      "error_paths": [
+        "tenant_id"
+      ]
+    },
+    {
+      "id": "BC-039",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "拒绝标识 CRLF",
+      "error_paths": [
+        "capability_id",
+        "capability_id"
+      ]
+    },
+    {
+      "id": "BC-040",
+      "schema": "entitlement_lot",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "拒绝标识零宽字符",
+      "error_paths": [
+        "owner_id",
+        "owner_id"
+      ]
+    },
+    {
+      "id": "BC-041",
+      "schema": "device_capability",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "完整的虚构获准结构可通过；不代表实机获得验证",
+      "error_paths": []
+    },
+    {
+      "id": "BC-042",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "自动营业不能无持久去重",
+      "error_paths": [
+        "command_safety/deduplication_scope"
+      ]
+    },
+    {
+      "id": "BC-043",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "自动营业去重保留不能为零",
+      "error_paths": [
+        "command_safety/deduplication_retention_seconds"
+      ]
+    },
+    {
+      "id": "BC-044",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "自动营业必须校验顺序",
+      "error_paths": [
+        "command_safety/sequence_validation"
+      ]
+    },
+    {
+      "id": "BC-045",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "自动营业必须区分重启与顺序",
+      "error_paths": [
+        "run_evidence/boot_id_and_sequence"
+      ]
+    },
+    {
+      "id": "BC-046",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "获准 L3 不能没有原生运行 ID",
+      "error_paths": [
+        "run_evidence/native_run_id"
+      ]
+    },
+    {
+      "id": "BC-047",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "获准 L3 必须可读原生运行 ID",
+      "error_paths": [
+        "interface/operations/read_run_id"
+      ]
+    },
+    {
+      "id": "BC-048",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "人工确认不豁免营业与物理安全批准",
+      "error_paths": [
+        "certification/status",
+        "certification/evidence_ids",
+        "interface/vendor_permission",
+        "interface/operations/start",
+        "command_safety/local_interlocks"
+      ]
+    },
+    {
+      "id": "BC-049",
+      "schema": "device_capability",
+      "expected_valid": true,
+      "observed_valid": true,
+      "passed": true,
+      "reason": "虚构已审批人工确认结构；依然不能证明真实物理安全",
+      "error_paths": []
+    },
+    {
+      "id": "BC-050",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "人工营业不能使用未知联锁",
+      "error_paths": [
+        "command_safety/local_interlocks"
+      ]
+    },
+    {
+      "id": "BC-051",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "人工营业仍需厂家协议许可",
+      "error_paths": [
+        "interface/vendor_permission"
+      ]
+    },
+    {
+      "id": "BC-052",
+      "schema": "device_capability",
+      "expected_valid": false,
+      "observed_valid": false,
+      "passed": true,
+      "reason": "人工营业仍需验证启动能力",
+      "error_paths": [
+        "interface/operations/start"
+      ]
+    }
+  ],
+  "not_validated_by_this_script": [
+    "原始请求字节、压缩展开、解析深度、总节点、重复键和无效 Unicode 必须在解析层阻断",
+    "JSON Schema 的 readOnly 注解不认证调用者、不授权写入、不核对租户",
+    "时区存在性、时间区间顺序、当前有效性和真实业务限额由语义层核验",
+    "客户端不能直接写入服务器派生价格、账本、认证或设备能力状态",
+    "通过结构验证不证明实际设备安全、资金对账、并发正确性或生产部署已加固"
+  ]
+}

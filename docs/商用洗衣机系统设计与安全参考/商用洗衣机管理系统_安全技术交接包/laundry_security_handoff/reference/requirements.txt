@@ -1,0 +1,4 @@
+# Exact versions exercised in the delivery environment; not a production lockfile.
+# Review supported patched versions, transitive dependencies, SBOM and hashes before deployment.
+cryptography==50.0.0
+jsonschema==4.26.0

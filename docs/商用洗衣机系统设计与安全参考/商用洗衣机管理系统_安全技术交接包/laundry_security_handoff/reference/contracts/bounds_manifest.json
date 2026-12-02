@@ -1,0 +1,733 @@
+{
+  "profile": "security-review-1.1",
+  "source_unchanged": true,
+  "status": "reference_contracts_only",
+  "contracts": [
+    {
+      "name": "device_capability",
+      "source": "work/technical/device_capability.schema.json",
+      "source_sha256": "ef9cc528aca3bb6bafaa596c32ef62c5ee1a2e2ae680fca8c1429e9e4bfc0309",
+      "security_schema_sha256": "8ea087c5dc6798f49d51f738ed4833eadbc092ced99688bb2f12be873e1fb701",
+      "bounds_added": 41,
+      "changes": [
+        {
+          "path": "/maxProperties",
+          "old": null,
+          "new": 12,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/capability_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/tenant_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/capability_version/maximum",
+          "old": null,
+          "new": 9007199254740991,
+          "reason": "跨 JSON / JavaScript 传输的精确安全整数上界，业务限额另验"
+        },
+        {
+          "path": "/properties/identity/maxProperties",
+          "old": null,
+          "new": 8,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/identity/properties/manufacturer/maxLength",
+          "old": null,
+          "new": 128,
+          "reason": "名称、版本或标识文字预算；不改变原有标识字符集"
+        },
+        {
+          "path": "/properties/identity/properties/model/maxLength",
+          "old": null,
+          "new": 128,
+          "reason": "名称、版本或标识文字预算；不改变原有标识字符集"
+        },
+        {
+          "path": "/properties/identity/properties/control_board_model/maxLength",
+          "old": null,
+          "new": 128,
+          "reason": "名称、版本或标识文字预算；不改变原有标识字符集"
+        },
+        {
+          "path": "/properties/identity/properties/control_board_revision/maxLength",
+          "old": null,
+          "new": 128,
+          "reason": "名称、版本或标识文字预算；不改变原有标识字符集"
+        },
+        {
+          "path": "/properties/identity/properties/firmware_version/maxLength",
+          "old": null,
+          "new": 128,
+          "reason": "名称、版本或标识文字预算；不改变原有标识字符集"
+        },
+        {
+          "path": "/properties/identity/properties/adapter_version/maxLength",
+          "old": null,
+          "new": 128,
+          "reason": "名称、版本或标识文字预算；不改变原有标识字符集"
+        },
+        {
+          "path": "/properties/certification/maxProperties",
+          "old": null,
+          "new": 7,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/certification/properties/evidence_ids/maxItems",
+          "old": null,
+          "new": 1000,
+          "reason": "显式分配的单文档投影预算；更多关联改为分页或独立策略引用"
+        },
+        {
+          "path": "/properties/certification/properties/evidence_ids/items/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/certification/properties/reviewed_at/maxLength",
+          "old": null,
+          "new": 32,
+          "reason": "UTC 时间文本预算；有效日期、顺序与时钟可信性仍须语义层验证"
+        },
+        {
+          "path": "/properties/certification/properties/valid_until/maxLength",
+          "old": null,
+          "new": 32,
+          "reason": "UTC 时间文本预算；有效日期、顺序与时钟可信性仍须语义层验证"
+        },
+        {
+          "path": "/properties/certification/properties/scope_note/maxLength",
+          "old": null,
+          "new": 2000,
+          "reason": "说明文字预算，完整附件存独立受控证据对象"
+        },
+        {
+          "path": "/properties/certification/properties/reviewer_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/interface/maxProperties",
+          "old": null,
+          "new": 5,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/interface/properties/protocol_version/maxLength",
+          "old": null,
+          "new": 128,
+          "reason": "名称、版本或标识文字预算；不改变原有标识字符集"
+        },
+        {
+          "path": "/properties/interface/properties/operations/maxProperties",
+          "old": null,
+          "new": 12,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/run_evidence/maxProperties",
+          "old": null,
+          "new": 10,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/run_evidence/properties/evidence_rule_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/command_safety/maxProperties",
+          "old": null,
+          "new": 11,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/command_safety/properties/physical_effect_note/maxLength",
+          "old": null,
+          "new": 2000,
+          "reason": "说明文字预算，完整附件存独立受控证据对象"
+        },
+        {
+          "path": "/properties/vend_arbitration/maxProperties",
+          "old": null,
+          "new": 5,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/vend_arbitration/properties/enabled_entrypoints/maxItems",
+          "old": null,
+          "new": 5,
+          "reason": "显式分配的单文档投影预算；更多关联改为分页或独立策略引用"
+        },
+        {
+          "path": "/properties/vend_arbitration/properties/policy_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/offline_policy/maxProperties",
+          "old": null,
+          "new": 8,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/offline_policy/properties/policy_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/deployment/maxProperties",
+          "old": null,
+          "new": 4,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/deployment/properties/approved_site_ids/maxItems",
+          "old": null,
+          "new": 1000,
+          "reason": "显式分配的单文档投影预算；更多关联改为分页或独立策略引用"
+        },
+        {
+          "path": "/properties/deployment/properties/approved_site_ids/items/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/deployment/properties/limitations/maxItems",
+          "old": null,
+          "new": 100,
+          "reason": "显式分配的单文档投影预算；更多关联改为分页或独立策略引用"
+        },
+        {
+          "path": "/properties/deployment/properties/limitations/items/maxLength",
+          "old": null,
+          "new": 2000,
+          "reason": "说明文字预算，完整附件存独立受控证据对象"
+        },
+        {
+          "path": "/allOf/3/then/properties/command_safety/properties/deduplication_scope",
+          "old": null,
+          "new": {
+            "enum": [
+              "gateway_persistent",
+              "controller_persistent"
+            ]
+          },
+          "reason": "自动结算须有可持久化去重和顺序校验；完整保留窗口仍由设备安全语义门禁核验"
+        },
+        {
+          "path": "/allOf/3/then/properties/command_safety/properties/deduplication_retention_seconds",
+          "old": null,
+          "new": {
+            "minimum": 1
+          },
+          "reason": "自动结算须有可持久化去重和顺序校验；完整保留窗口仍由设备安全语义门禁核验"
+        },
+        {
+          "path": "/allOf/3/then/properties/command_safety/properties/sequence_validation",
+          "old": null,
+          "new": {
+            "const": "supported"
+          },
+          "reason": "自动结算须有可持久化去重和顺序校验；完整保留窗口仍由设备安全语义门禁核验"
+        },
+        {
+          "path": "/allOf/3/then/properties/run_evidence/properties/boot_id_and_sequence",
+          "old": null,
+          "new": {
+            "const": "supported"
+          },
+          "reason": "自动运行证据须区分重启和顺序"
+        },
+        {
+          "path": "/allOf/4",
+          "old": null,
+          "new": {
+            "if": {
+              "properties": {
+                "certification": {
+                  "properties": {
+                    "level": {
+                      "const": "L3_native_run_correlated"
+                    },
+                    "status": {
+                      "const": "pilot_approved"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "run_evidence": {
+                  "properties": {
+                    "native_run_id": {
+                      "const": "supported"
+                    }
+                  }
+                },
+                "interface": {
+                  "properties": {
+                    "operations": {
+                      "properties": {
+                        "read_run_id": {
+                          "const": "supported"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reason": "获准 L3 原生运行关联必须真实支持运行 ID；draft/lab_only 仍可表示尚未验证的候选能力"
+        },
+        {
+          "path": "/allOf/5",
+          "old": null,
+          "new": {
+            "if": {
+              "properties": {
+                "deployment": {
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "staff_confirmed",
+                        "automated_evidence_based"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "certification": {
+                  "properties": {
+                    "status": {
+                      "const": "pilot_approved"
+                    },
+                    "evidence_ids": {
+                      "minItems": 1
+                    }
+                  }
+                },
+                "interface": {
+                  "properties": {
+                    "vendor_permission": {
+                      "const": "verified"
+                    },
+                    "operations": {
+                      "properties": {
+                        "start": {
+                          "const": "supported"
+                        }
+                      }
+                    }
+                  }
+                },
+                "command_safety": {
+                  "properties": {
+                    "local_interlocks": {
+                      "const": "vendor_verified"
+                    },
+                    "remote_interlock_bypass_allowed": {
+                      "const": false
+                    }
+                  }
+                },
+                "deployment": {
+                  "properties": {
+                    "approved_site_ids": {
+                      "minItems": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "reason": "staff_confirmed 仍会产生物理动作，不能豁免营业批准、厂家许可、启动能力和本地联锁"
+        }
+      ]
+    },
+    {
+      "name": "entitlement_lot",
+      "source": "work/technical/entitlement_lot.schema.json",
+      "source_sha256": "e75ca5e9a427651c2119f01e31df126c0bdd0182d498025aafd373b9a8f8209f",
+      "security_schema_sha256": "c7dc9c7ad4fcd85b4078cf45d9c4bfd206e8ac076d8167a7202a39be070a85e6",
+      "bounds_added": 47,
+      "changes": [
+        {
+          "path": "/maxProperties",
+          "old": null,
+          "new": 21,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/entitlement_lot_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/tenant_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/owner_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/issuer_legal_entity_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/source/maxProperties",
+          "old": null,
+          "new": 5,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/source/properties/source_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/source/properties/source_line_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/source/properties/grant_business_key/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/source/properties/evidence_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/measure/oneOf/0/maxProperties",
+          "old": null,
+          "new": 5,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/measure/oneOf/1/maxProperties",
+          "old": null,
+          "new": 4,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/valid_from/maxLength",
+          "old": null,
+          "new": 32,
+          "reason": "UTC 时间文本预算；有效日期、顺序与时钟可信性仍须语义层验证"
+        },
+        {
+          "path": "/properties/valid_until/anyOf/0/maxLength",
+          "old": null,
+          "new": 32,
+          "reason": "UTC 时间文本预算；有效日期、顺序与时钟可信性仍须语义层验证"
+        },
+        {
+          "path": "/properties/display_timezone/maxLength",
+          "old": null,
+          "new": 64,
+          "reason": "IANA 时区名称预算；是否存在仍由 zoneinfo 校验"
+        },
+        {
+          "path": "/properties/rule_versions/maxProperties",
+          "old": null,
+          "new": 8,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/rule_versions/properties/plan_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/rule_versions/properties/service_definition_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/rule_versions/properties/scope_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/rule_versions/properties/redemption_rule_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/rule_versions/properties/rollover_policy_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/rule_versions/properties/sharing_policy_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/rule_versions/properties/refund_policy_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/rule_versions/properties/held_at_expiry_policy_version/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/scope/maxProperties",
+          "old": null,
+          "new": 6,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/properties/scope/properties/site_ids/maxItems",
+          "old": null,
+          "new": 1000,
+          "reason": "显式分配的单文档投影预算；更多关联改为分页或独立策略引用"
+        },
+        {
+          "path": "/properties/scope/properties/site_ids/items/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/scope/properties/service_definition_ids/maxItems",
+          "old": null,
+          "new": 1000,
+          "reason": "显式分配的单文档投影预算；更多关联改为分页或独立策略引用"
+        },
+        {
+          "path": "/properties/scope/properties/service_definition_ids/items/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/scope/properties/program_ids/maxItems",
+          "old": null,
+          "new": 256,
+          "reason": "显式分配的单文档投影预算；更多关联改为分页或独立策略引用"
+        },
+        {
+          "path": "/properties/scope/properties/program_ids/items/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/scope/properties/eligibility_policy_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/scope/properties/time_window_policy_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/ledger_account_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/grant_journal_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/properties/aggregate_version/maximum",
+          "old": null,
+          "new": 9007199254740991,
+          "reason": "跨 JSON / JavaScript 传输的精确安全整数上界，业务限额另验"
+        },
+        {
+          "path": "/properties/created_at/maxLength",
+          "old": null,
+          "new": 32,
+          "reason": "UTC 时间文本预算；有效日期、顺序与时钟可信性仍须语义层验证"
+        },
+        {
+          "path": "/properties/hold_projection/maxItems",
+          "old": null,
+          "new": 1000,
+          "reason": "显式分配的单文档投影预算；更多关联改为分页或独立策略引用"
+        },
+        {
+          "path": "/$defs/hold/maxProperties",
+          "old": null,
+          "new": 9,
+          "reason": "固定对象形状，明确属性数上限；原有 additionalProperties:false 保留"
+        },
+        {
+          "path": "/$defs/hold/properties/hold_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/$defs/hold/properties/order_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/$defs/hold/properties/fulfillment_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/$defs/hold/properties/created_at/maxLength",
+          "old": null,
+          "new": 32,
+          "reason": "UTC 时间文本预算；有效日期、顺序与时钟可信性仍须语义层验证"
+        },
+        {
+          "path": "/$defs/hold/properties/execution_deadline/maxLength",
+          "old": null,
+          "new": 32,
+          "reason": "UTC 时间文本预算；有效日期、顺序与时钟可信性仍须语义层验证"
+        },
+        {
+          "path": "/$defs/hold/properties/command_id/anyOf/0/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/$defs/hold/properties/last_event_id/not",
+          "old": null,
+          "new": {
+            "pattern": "[^A-Za-z0-9_.:-]"
+          },
+          "reason": "明确排除所有非协议标识字符，避免某些正则的 $ 接受末尾换行"
+        },
+        {
+          "path": "/allOf/0/else/properties/valid_until/maxLength",
+          "old": null,
+          "new": 32,
+          "reason": "UTC 时间文本预算；有效日期、顺序与时钟可信性仍须语义层验证"
+        }
+      ]
+    }
+  ]
+}

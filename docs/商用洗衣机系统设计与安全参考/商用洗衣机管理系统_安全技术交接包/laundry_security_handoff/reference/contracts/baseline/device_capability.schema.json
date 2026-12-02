@@ -1,0 +1,837 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "draft-1.0"
+    },
+    "capability_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+      "readOnly": true,
+      "description": "由服务端认证上下文注入；本文件是服务端资源合同，不是允许客户端自定租户的创建请求。"
+    },
+    "capability_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "manufacturer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "machine_kind": {
+          "enum": [
+            "washer",
+            "dryer",
+            "washer_dryer",
+            "unknown"
+          ]
+        },
+        "control_board_model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "control_board_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "firmware_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adapter_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vend_unit_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        }
+      },
+      "required": [
+        "manufacturer",
+        "model",
+        "machine_kind",
+        "control_board_model",
+        "control_board_revision",
+        "firmware_version",
+        "adapter_version",
+        "vend_unit_count"
+      ]
+    },
+    "certification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "enum": [
+            "L0_asset_only",
+            "L1_pulse_unconfirmed",
+            "L2_pulse_observed",
+            "L3_native_run_correlated"
+          ],
+          "description": "本方案内部集成分级，非行业认证或厂家背书。"
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "lab_validated",
+            "pilot_approved",
+            "revoked"
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "scope_note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewer_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "level",
+        "status",
+        "evidence_ids",
+        "reviewed_at",
+        "valid_until",
+        "scope_note",
+        "reviewer_id"
+      ]
+    },
+    "interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transport": {
+          "enum": [
+            "native_serial",
+            "native_vendor_api",
+            "mqtt_tls",
+            "pulse_adapter",
+            "read_only_sensor",
+            "other"
+          ]
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vendor_permission": {
+          "enum": [
+            "verified",
+            "pending",
+            "not_required_for_read_only",
+            "denied"
+          ]
+        },
+        "mutual_authentication": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "operations": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "read_status": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "read_door": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "read_fault": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "read_run_id": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "read_remaining_time": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "read_metering": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "select_program": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "change_price": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "start": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "extend": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "cancel_authorization": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            },
+            "safe_stop": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ]
+            }
+          },
+          "required": [
+            "read_status",
+            "read_door",
+            "read_fault",
+            "read_run_id",
+            "read_remaining_time",
+            "read_metering",
+            "select_program",
+            "change_price",
+            "start",
+            "extend",
+            "cancel_authorization",
+            "safe_stop"
+          ]
+        }
+      },
+      "required": [
+        "transport",
+        "protocol_version",
+        "vendor_permission",
+        "mutual_authentication",
+        "operations"
+      ]
+    },
+    "run_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start_source": {
+          "enum": [
+            "native_controller",
+            "validated_correlated_observation",
+            "manual_confirmation",
+            "none"
+          ]
+        },
+        "completion_source": {
+          "enum": [
+            "native_controller",
+            "validated_correlated_observation",
+            "manual_confirmation",
+            "none"
+          ]
+        },
+        "native_run_id": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "command_to_run_correlation": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "actual_vend_source_correlation": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "boot_id_and_sequence": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "vend_credit_is_cycle_start": {
+          "const": false
+        },
+        "cycle_end_proves_empty_drum": {
+          "const": false
+        },
+        "empty_drum_sensor": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "evidence_rule_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "start_source",
+        "completion_source",
+        "native_run_id",
+        "command_to_run_correlation",
+        "actual_vend_source_correlation",
+        "boot_id_and_sequence",
+        "vend_credit_is_cycle_start",
+        "cycle_end_proves_empty_drum",
+        "empty_drum_sensor",
+        "evidence_rule_version"
+      ]
+    },
+    "command_safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deduplication_scope": {
+          "enum": [
+            "none",
+            "gateway_persistent",
+            "controller_persistent"
+          ]
+        },
+        "deduplication_retention_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "highest_control_epoch_survives_reboot": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "sequence_validation": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "expiry_validation": {
+          "enum": [
+            "trusted_utc_with_monotonic_window",
+            "validated_local_window",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "blind_retry_after_unknown": {
+          "const": false
+        },
+        "retained_one_shot_start": {
+          "const": false
+        },
+        "unknown_execution_policy": {
+          "const": "quarantine_reconcile_before_reauthorize"
+        },
+        "local_interlocks": {
+          "enum": [
+            "vendor_verified",
+            "unknown"
+          ]
+        },
+        "remote_interlock_bypass_allowed": {
+          "const": false
+        },
+        "physical_effect_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "deduplication_scope",
+        "deduplication_retention_seconds",
+        "highest_control_epoch_survives_reboot",
+        "sequence_validation",
+        "expiry_validation",
+        "blind_retry_after_unknown",
+        "retained_one_shot_start",
+        "unknown_execution_policy",
+        "local_interlocks",
+        "remote_interlock_bypass_allowed",
+        "physical_effect_note"
+      ]
+    },
+    "vend_arbitration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled_entrypoints": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "platform_app",
+              "coin",
+              "local_card",
+              "other_payment_box",
+              "staff_console"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "mode": {
+          "enum": [
+            "single_entrypoint",
+            "unified_controller",
+            "validated_local_arbiter",
+            "unavailable"
+          ]
+        },
+        "scope": {
+          "const": "physical_vend_unit"
+        },
+        "source_binding": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "enabled_entrypoints",
+        "mode",
+        "scope",
+        "source_binding",
+        "policy_version"
+      ]
+    },
+    "offline_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "policy_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "new_online_payment_authorization": {
+          "const": "deny_in_initial_release"
+        },
+        "new_offline_entitlement_authorization": {
+          "enum": [
+            "deny",
+            "future_separately_certified_signed_voucher"
+          ]
+        },
+        "running_cycles_continue_under_local_safety": {
+          "const": true
+        },
+        "global_shared_balance_without_preallocation": {
+          "const": false
+        },
+        "maximum_signed_voucher_age_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maximum_preallocated_uses_per_vend_unit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "reconnect_reconciliation_required": {
+          "const": true
+        }
+      },
+      "required": [
+        "policy_version",
+        "new_online_payment_authorization",
+        "new_offline_entitlement_authorization",
+        "running_cycles_continue_under_local_safety",
+        "global_shared_balance_without_preallocation",
+        "maximum_signed_voucher_age_seconds",
+        "maximum_preallocated_uses_per_vend_unit",
+        "reconnect_reconciliation_required"
+      ]
+    },
+    "deployment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "lab_only",
+            "monitor_only",
+            "staff_confirmed",
+            "automated_evidence_based"
+          ]
+        },
+        "automatic_cycle_settlement": {
+          "type": "boolean"
+        },
+        "approved_site_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "mode",
+        "automatic_cycle_settlement",
+        "approved_site_ids",
+        "limitations"
+      ]
+    }
+  },
+  "required": [
+    "contract_version",
+    "capability_id",
+    "tenant_id",
+    "capability_version",
+    "identity",
+    "certification",
+    "interface",
+    "run_evidence",
+    "command_safety",
+    "vend_arbitration",
+    "offline_policy",
+    "deployment"
+  ],
+  "description": "商用洗衣设备能力合同草案。能力未知必须显式标记 unknown。结构校验不能替代样机、安全和协议许可验收。",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:laundry:contract:draft:device-capability:1",
+  "title": "Device capability — draft contract",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "certification": {
+            "properties": {
+              "level": {
+                "const": "L0_asset_only"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "interface": {
+            "properties": {
+              "operations": {
+                "properties": {
+                  "start": {
+                    "const": "unsupported"
+                  }
+                }
+              }
+            }
+          },
+          "deployment": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "lab_only",
+                  "monitor_only"
+                ]
+              },
+              "automatic_cycle_settlement": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "certification": {
+            "properties": {
+              "level": {
+                "const": "L1_pulse_unconfirmed"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "deployment": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "lab_only",
+                  "monitor_only",
+                  "staff_confirmed"
+                ]
+              },
+              "automatic_cycle_settlement": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "vend_arbitration": {
+            "properties": {
+              "enabled_entrypoints": {
+                "minItems": 2
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "vend_arbitration": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "unified_controller",
+                  "validated_local_arbiter"
+                ]
+              },
+              "source_binding": {
+                "const": "supported"
+              }
+            }
+          },
+          "run_evidence": {
+            "properties": {
+              "actual_vend_source_correlation": {
+                "const": "supported"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "deployment": {
+            "properties": {
+              "automatic_cycle_settlement": {
+                "const": true
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "certification": {
+            "properties": {
+              "level": {
+                "enum": [
+                  "L2_pulse_observed",
+                  "L3_native_run_correlated"
+                ]
+              },
+              "status": {
+                "const": "pilot_approved"
+              },
+              "evidence_ids": {
+                "minItems": 1
+              }
+            }
+          },
+          "interface": {
+            "properties": {
+              "vendor_permission": {
+                "const": "verified"
+              },
+              "operations": {
+                "properties": {
+                  "start": {
+                    "const": "supported"
+                  }
+                }
+              }
+            }
+          },
+          "run_evidence": {
+            "properties": {
+              "start_source": {
+                "enum": [
+                  "native_controller",
+                  "validated_correlated_observation"
+                ]
+              },
+              "completion_source": {
+                "enum": [
+                  "native_controller",
+                  "validated_correlated_observation"
+                ]
+              },
+              "command_to_run_correlation": {
+                "const": "supported"
+              },
+              "actual_vend_source_correlation": {
+                "const": "supported"
+              }
+            }
+          },
+          "command_safety": {
+            "properties": {
+              "local_interlocks": {
+                "const": "vendor_verified"
+              },
+              "highest_control_epoch_survives_reboot": {
+                "const": "supported"
+              },
+              "expiry_validation": {
+                "enum": [
+                  "trusted_utc_with_monotonic_window",
+                  "validated_local_window"
+                ]
+              }
+            }
+          },
+          "deployment": {
+            "properties": {
+              "mode": {
+                "const": "automated_evidence_based"
+              },
+              "approved_site_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "deployment": {
+            "properties": {
+              "mode": {
+                "const": "automated_evidence_based"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "deployment": {
+            "properties": {
+              "automatic_cycle_settlement": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

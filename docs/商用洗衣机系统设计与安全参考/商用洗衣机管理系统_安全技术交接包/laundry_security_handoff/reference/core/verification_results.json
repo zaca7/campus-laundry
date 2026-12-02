@@ -1,0 +1,21 @@
+{
+  "scope": "离线安全规则参考；非生产接口或实机验证",
+  "executed_at_utc": "2026-11-30T13:13:10.765285+00:00",
+  "python": "3.12.14",
+  "sqlite": "3.53.1",
+  "cryptography": "50.0.0",
+  "tests_run": 83,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "passed": true,
+  "production_acceptance_status": "未执行",
+  "generated_valid_payloads_within_one_test": 500,
+  "sha256": {
+    "test_guardrails.py": "73b604e7e67adf70a428ece2706b7c82fccd5b0eb4ac7fe8df725d38b6e8c3f4",
+    "command_gate.py": "88beeb1b914594bf544bc45654c055359caf1e1d8cf7eeb5c3ae47eb62930e87",
+    "strict_input.py": "b38887174338dd34d437cd43703f676fa74d5e422608a2dc2bf393e2f15a5e6d",
+    "run_checks.py": "8b7950147100c58cbe349a4128738d138a2ff8916f83e6121906180a73b79ed0",
+    "authorization.py": "1c602e86d5ea5ff6dbfdb12b2621127966b4d6e10773472187b9dfd3bda091d0"
+  }
+}

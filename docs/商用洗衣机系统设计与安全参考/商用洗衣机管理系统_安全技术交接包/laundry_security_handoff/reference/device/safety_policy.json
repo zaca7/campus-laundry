@@ -1,0 +1,26 @@
+{
+  "policy_version": "laundry-device-security-reference-1",
+  "artifact_status": "reference_only_not_deployed",
+  "scope": "deployment_and_revalidation_gate_not_physical_execution",
+  "automatic_deployment_allowed_status": "pilot_approved",
+  "new_offline_authorizations_allowed": false,
+  "required_deduplication_retention_seconds": 604800,
+  "maximum_command_validity_seconds": 30,
+  "maximum_clock_uncertainty_seconds": 2,
+  "maximum_transport_replay_age_seconds": 86400,
+  "maximum_restore_reconciliation_window_seconds": 86400,
+  "retention_note": "7天仅为本地示例策略；30秒命令、2秒时钟不确定度、1天传输与恢复窗口也只是参考假设。去重留存至少覆盖max(命令有效期+2倍时钟不确定度,传输可重放窗口,恢复核对窗口)。各窗口必须由真实配置与证据确认且实际受限，不能仅填小数值。恢复仍需隔离且禁止盲重放；此公式不证明物理恰好一次。关键交易与安全证据保留另行规定。",
+  "required_network_controls": [
+    "authenticated_network_control_path",
+    "per_device_identity",
+    "server_identity_validation",
+    "broker_or_vendor_scope_isolation",
+    "application_command_authorization",
+    "active_revocation_enforcement",
+    "durable_security_state",
+    "validated_local_safety"
+  ],
+  "network_authentication_note": "本地串口不要求凭空支持TLS；云到网关或厂家API必须有经验证的双向身份鉴别、权限与抗篡改控制。具体机制及证据由批准记录引用。",
+  "unknown_policy": "deny_new_automatic_deployment",
+  "running_cycle_policy": "local_manufacturer_safety_logic_remains_authoritative"
+}

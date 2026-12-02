@@ -1,0 +1,140 @@
+{
+  "file": "/workspace/scratch/3502f11919a1/outputs/laundry_security/商用洗衣机管理系统_安全控制与验收.xlsx",
+  "sha256": "dc0c36c2ba9c993db44e52b755a05bbe2d9d5e7a70b9fd5443545070b87cc633",
+  "checks": [
+    {
+      "name": "five named sheets",
+      "passed": true
+    },
+    {
+      "name": "no hidden sheets",
+      "passed": true
+    },
+    {
+      "name": "four native tables",
+      "passed": true
+    },
+    {
+      "name": "table 1 range",
+      "passed": true
+    },
+    {
+      "name": "table 1 filter",
+      "passed": true
+    },
+    {
+      "name": "table 2 range",
+      "passed": true
+    },
+    {
+      "name": "table 2 filter",
+      "passed": true
+    },
+    {
+      "name": "table 3 range",
+      "passed": true
+    },
+    {
+      "name": "table 3 filter",
+      "passed": true
+    },
+    {
+      "name": "table 4 range",
+      "passed": true
+    },
+    {
+      "name": "table 4 filter",
+      "passed": true
+    },
+    {
+      "name": "sheet 2 frozen header and ID columns",
+      "passed": true
+    },
+    {
+      "name": "sheet 2 no hidden rows",
+      "passed": true
+    },
+    {
+      "name": "sheet 3 frozen header and ID columns",
+      "passed": true
+    },
+    {
+      "name": "sheet 3 no hidden rows",
+      "passed": true
+    },
+    {
+      "name": "sheet 4 frozen header and ID columns",
+      "passed": true
+    },
+    {
+      "name": "sheet 4 no hidden rows",
+      "passed": true
+    },
+    {
+      "name": "sheet 2 dropdown ranges",
+      "passed": true
+    },
+    {
+      "name": "sheet 2 dropdown types",
+      "passed": true
+    },
+    {
+      "name": "sheet 3 dropdown ranges",
+      "passed": true
+    },
+    {
+      "name": "sheet 3 dropdown types",
+      "passed": true
+    },
+    {
+      "name": "sheet 4 dropdown ranges",
+      "passed": true
+    },
+    {
+      "name": "sheet 4 dropdown types",
+      "passed": true
+    },
+    {
+      "name": "all 186 control IDs preserved in order",
+      "passed": true
+    },
+    {
+      "name": "all 186 acceptance IDs linked",
+      "passed": true
+    },
+    {
+      "name": "canonical text fields preserved",
+      "passed": true
+    },
+    {
+      "name": "all source bindings and blank ownership preserved",
+      "passed": true
+    },
+    {
+      "name": "final sign-off cannot be excluded",
+      "passed": true
+    },
+    {
+      "name": "no cached Excel error cells",
+      "passed": true
+    },
+    {
+      "name": "no macro or external data link parts",
+      "passed": true
+    },
+    {
+      "name": "release condition is formula",
+      "passed": true
+    },
+    {
+      "name": "reference tests do not participate in release formula",
+      "passed": true
+    }
+  ],
+  "all_passed": true,
+  "canonical_text_fields_compared": 2790,
+  "limitations": [
+    "Read-only XML inspection; no desktop Excel/LibreOffice UI automation.",
+    "Dropdowns and worksheet formulas are tracking assistance, not identity verification or authorization."
+  ]
+}

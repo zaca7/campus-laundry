@@ -1,0 +1,607 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "draft-1.0"
+    },
+    "entitlement_lot_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+      "readOnly": true,
+      "description": "服务端认证及授权上下文确定；请求体 tenant_id 不能建立授权。"
+    },
+    "owner_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "owner_type": {
+      "enum": [
+        "customer",
+        "household_pool",
+        "institution_pool"
+      ]
+    },
+    "issuer_legal_entity_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "paid_topup",
+            "paid_package",
+            "subscription_period",
+            "institution_purchase",
+            "promotion",
+            "compensation",
+            "rollover",
+            "refund_reinstatement",
+            "migration_opening"
+          ]
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "source_line_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "grant_business_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "type",
+        "source_id",
+        "source_line_id",
+        "grant_business_key",
+        "evidence_id"
+      ]
+    },
+    "entitlement_type": {
+      "enum": [
+        "cash_principal",
+        "promotional_money",
+        "wash_cycles",
+        "dryer_time",
+        "service_points"
+      ]
+    },
+    "measure": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "money"
+            },
+            "unit": {
+              "const": "CNY_fen"
+            },
+            "currency": {
+              "const": "CNY"
+            },
+            "scale": {
+              "const": 2
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "kind",
+            "unit",
+            "currency",
+            "scale",
+            "amount"
+          ],
+          "description": "整数分；amount=6900 表示人民币 69.00 元，不允许二进制浮点金额。海外币种需另扩版本。"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "quantity"
+            },
+            "unit": {
+              "enum": [
+                "wash_cycle",
+                "dryer_second",
+                "service_point"
+              ]
+            },
+            "scale": {
+              "const": 0
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "kind",
+            "unit",
+            "scale",
+            "amount"
+          ],
+          "description": "整数数量；单位由合同固定。秒与分钟不得混用，兑换必须使用不可变规则版本。"
+        }
+      ]
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "valid_until": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "仅 cash_principal 可为 null，表示无合同到期，区间上界视为正无穷。充值本金默认不自动失效，不得靠到期清零；关闭账户与退款独立处理。其他类型必须有明确结束时刻。"
+    },
+    "validity_boundary": {
+      "const": "[valid_from,valid_until)",
+      "description": "有限上界为半开区间；cash_principal 的 valid_until=null 时解释为 [valid_from,+infinity)。"
+    },
+    "display_timezone": {
+      "type": "string",
+      "minLength": 1,
+      "description": "IANA 时区名；有效性由运行时 zoneinfo 等注册库校验。"
+    },
+    "rule_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "plan_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "service_definition_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "scope_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "redemption_rule_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "rollover_policy_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "sharing_policy_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "refund_policy_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "held_at_expiry_policy_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "plan_version",
+        "service_definition_version",
+        "scope_version",
+        "redemption_rule_version",
+        "rollover_policy_version",
+        "sharing_policy_version",
+        "refund_policy_version",
+        "held_at_expiry_policy_version"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "site_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "service_definition_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "program_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "eligibility_policy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "time_window_policy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "cross_issuer_redemption": {
+          "const": false,
+          "description": "此基础草案不开放跨独立发行主体通兑；未来需独立清算协议和版本。"
+        }
+      },
+      "required": [
+        "site_ids",
+        "service_definition_ids",
+        "program_ids",
+        "eligibility_policy_id",
+        "time_window_policy_id",
+        "cross_issuer_redemption"
+      ]
+    },
+    "status": {
+      "enum": [
+        "active",
+        "suspended",
+        "closed"
+      ],
+      "description": "行政生命周期；是否可新授权还须检查半开有效期、范围、规则和账本可用量。到期独立于冻结状态，不删除或静默释放在途权益。"
+    },
+    "ledger_account_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "grant_journal_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+    },
+    "aggregate_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "hold_projection": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/hold"
+      },
+      "minItems": 0,
+      "uniqueItems": true,
+      "readOnly": true,
+      "description": "可选只读明细；非余额真相，须从权益账本及冻结记录重建。"
+    }
+  },
+  "required": [
+    "contract_version",
+    "entitlement_lot_id",
+    "tenant_id",
+    "owner_id",
+    "owner_type",
+    "issuer_legal_entity_id",
+    "source",
+    "entitlement_type",
+    "measure",
+    "valid_from",
+    "valid_until",
+    "validity_boundary",
+    "display_timezone",
+    "rule_versions",
+    "scope",
+    "status",
+    "ledger_account_id",
+    "grant_journal_id",
+    "aggregate_version",
+    "created_at"
+  ],
+  "description": "批次只读视图合同草案。不可用于客户端发放或修改余额。现金本金记录只投影货币账本的来源与合同规则，不替代独立货币账；服务数量由权益账本重建。充值本金默认无到期，不以有效期清零。",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:laundry:contract:draft:entitlement-lot:1",
+  "title": "Entitlement lot — draft contract",
+  "$defs": {
+    "hold": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hold_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "order_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "fulfillment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        },
+        "status": {
+          "enum": [
+            "held",
+            "resolving",
+            "consumed",
+            "released"
+          ]
+        },
+        "amount_in_lot_unit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "execution_deadline": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "command_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+        }
+      },
+      "required": [
+        "hold_id",
+        "order_id",
+        "fulfillment_id",
+        "status",
+        "amount_in_lot_unit",
+        "created_at",
+        "execution_deadline",
+        "command_id",
+        "last_event_id"
+      ],
+      "description": "只读冻结明细投影；每条金额/数量沿用批次单位。部分处理拆为互斥分配明细；resolving 不能因批次到期或 TTL 自动 released。"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "entitlement_type": {
+            "const": "cash_principal"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "valid_until": {
+            "default": null
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "valid_until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "properties": {
+              "type": {
+                "const": "paid_topup"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "entitlement_type": {
+            "const": "cash_principal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entitlement_type": {
+            "enum": [
+              "cash_principal",
+              "promotional_money"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "measure": {
+            "properties": {
+              "kind": {
+                "const": "money"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "measure": {
+            "properties": {
+              "kind": {
+                "const": "quantity"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entitlement_type": {
+            "const": "wash_cycles"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "measure": {
+            "properties": {
+              "unit": {
+                "const": "wash_cycle"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entitlement_type": {
+            "const": "dryer_time"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "measure": {
+            "properties": {
+              "unit": {
+                "const": "dryer_second"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entitlement_type": {
+            "const": "service_points"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "measure": {
+            "properties": {
+              "unit": {
+                "const": "service_point"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

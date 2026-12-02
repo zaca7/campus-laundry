@@ -1,0 +1,270 @@
+{
+  "outputPath": "/workspace/scratch/3502f11919a1/outputs/laundry_security/商用洗衣机管理系统_安全控制与验收.xlsx",
+  "sheets": [
+    "摘要",
+    "控制目录",
+    "验收用例",
+    "上线门槛",
+    "参考验证"
+  ],
+  "controls": 186,
+  "gates": 14,
+  "referenceTests": 220,
+  "sourceRecordCounts": [
+    50,
+    46,
+    50,
+    40
+  ],
+  "status": "reference workbook authored; production controls unverified",
+  "tests": [
+    {
+      "name": "control total",
+      "actual": 186,
+      "expected": 186,
+      "passed": true
+    },
+    {
+      "name": "unverified production controls",
+      "actual": 186,
+      "expected": 186,
+      "passed": true
+    },
+    {
+      "name": "production pending",
+      "actual": 186,
+      "expected": 186,
+      "passed": true
+    },
+    {
+      "name": "launch pending",
+      "actual": 14,
+      "expected": 14,
+      "passed": true
+    },
+    {
+      "name": "initial release status",
+      "actual": "待完成验证",
+      "expected": "待完成验证",
+      "passed": true
+    },
+    {
+      "name": "reference test count",
+      "actual": 220,
+      "expected": 220,
+      "passed": true
+    },
+    {
+      "name": "origin count 应用、身份与API",
+      "actual": 50,
+      "expected": 50,
+      "passed": true
+    },
+    {
+      "name": "origin count 设备与现场安全",
+      "actual": 46,
+      "expected": 46,
+      "passed": true
+    },
+    {
+      "name": "origin count 资金、额度与订阅",
+      "actual": 50,
+      "expected": 50,
+      "passed": true
+    },
+    {
+      "name": "origin count 平台与运营安全",
+      "actual": 40,
+      "expected": 40,
+      "passed": true
+    },
+    {
+      "name": "priority P0",
+      "actual": 169,
+      "expected": 169,
+      "passed": true
+    },
+    {
+      "name": "priority P1",
+      "actual": 17,
+      "expected": 17,
+      "passed": true
+    },
+    {
+      "name": "priority P2",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "status-only not accepted",
+      "actual": "待补证据或独立复核",
+      "expected": "待补证据或独立复核",
+      "passed": true
+    },
+    {
+      "name": "status-only does not clear release",
+      "actual": "待完成验证",
+      "expected": "待完成验证",
+      "passed": true
+    },
+    {
+      "name": "self-review not accepted",
+      "actual": "待补证据或独立复核",
+      "expected": "待补证据或独立复核",
+      "passed": true
+    },
+    {
+      "name": "whitespace self-review not accepted",
+      "actual": "待补证据或独立复核",
+      "expected": "待补证据或独立复核",
+      "passed": true
+    },
+    {
+      "name": "one control verified",
+      "actual": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "name": "other controls remain",
+      "actual": 185,
+      "expected": 185,
+      "passed": true
+    },
+    {
+      "name": "one test passed",
+      "actual": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "name": "one complete still blocked",
+      "actual": "待完成验证",
+      "expected": "待完成验证",
+      "passed": true
+    },
+    {
+      "name": "gate status-only not accepted",
+      "actual": "待补证据或独立复核",
+      "expected": "待补证据或独立复核",
+      "passed": true
+    },
+    {
+      "name": "unlisted gate state not accepted",
+      "actual": "验证状态无效",
+      "expected": "验证状态无效",
+      "passed": true
+    },
+    {
+      "name": "one gate complete",
+      "actual": 13,
+      "expected": 13,
+      "passed": true
+    },
+    {
+      "name": "one gate still blocked",
+      "actual": "待完成验证",
+      "expected": "待完成验证",
+      "passed": true
+    },
+    {
+      "name": "final sign-off cannot be excluded",
+      "actual": "最终签收不可排除",
+      "expected": "最终签收不可排除",
+      "passed": true
+    },
+    {
+      "name": "invalid pasted state rejected",
+      "actual": "执行状态无效",
+      "expected": "执行状态无效",
+      "passed": true
+    },
+    {
+      "name": "unsubstantiated exclusion pending",
+      "actual": "待补适用性批准",
+      "expected": "待补适用性批准",
+      "passed": true
+    },
+    {
+      "name": "restored controls",
+      "actual": 186,
+      "expected": 186,
+      "passed": true
+    },
+    {
+      "name": "restored tests",
+      "actual": 186,
+      "expected": 186,
+      "passed": true
+    },
+    {
+      "name": "restored gates",
+      "actual": 14,
+      "expected": 14,
+      "passed": true
+    },
+    {
+      "name": "restored status",
+      "actual": "待完成验证",
+      "expected": "待完成验证",
+      "passed": true
+    },
+    {
+      "name": "roundtrip control total",
+      "actual": 186,
+      "expected": 186,
+      "passed": true
+    },
+    {
+      "name": "roundtrip unresolved controls",
+      "actual": 186,
+      "expected": 186,
+      "passed": true
+    },
+    {
+      "name": "roundtrip pending gates",
+      "actual": 14,
+      "expected": 14,
+      "passed": true
+    },
+    {
+      "name": "roundtrip release status",
+      "actual": "待完成验证",
+      "expected": "待完成验证",
+      "passed": true
+    },
+    {
+      "name": "roundtrip origin 应用、身份与API",
+      "actual": 50,
+      "expected": 50,
+      "passed": true
+    },
+    {
+      "name": "roundtrip origin 设备与现场安全",
+      "actual": 46,
+      "expected": 46,
+      "passed": true
+    },
+    {
+      "name": "roundtrip origin 资金、额度与订阅",
+      "actual": 50,
+      "expected": 50,
+      "passed": true
+    },
+    {
+      "name": "roundtrip origin 平台与运营安全",
+      "actual": 40,
+      "expected": 40,
+      "passed": true
+    }
+  ],
+  "productionStatus": "186 控制未验证，186 验收未执行，14 门槛未验证",
+  "editable": "控制目录 I:K；验收用例 I:N；上线门槛 G:L",
+  "limitations": [
+    "人员与证据字段是人工跟踪记录，不能认证真实身份或验证证据真实性；实际独立复核必须由受控系统落实。",
+    "未在桌面 Excel/LibreOffice 执行界面操作；使用 Artifact Tool 复算、导出重导入，并检验原生结构。",
+    "公式为固定 186 行范围；新增控制或门槛时需扩展表格、校验与公式范围。",
+    "无安全分数；本地参考测试不参与生产放行条件。"
+  ]
+}
