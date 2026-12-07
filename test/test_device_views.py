@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.forms.models import model_to_dict
@@ -73,6 +75,42 @@ class DeviceViewTests(TestCase):
 
         mismatch = self.client.get(url, {"building": self.building_a.pk, "room": self.room_b.pk})
         self.assertContains(mismatch, "请选择该楼栋内的洗衣房", status_code=400)
+
+    def test_invalid_filter_values_do_not_return_devices_or_change_data(self):
+        # S-05 / SEC-REQ-05
+        self.client.force_login(self.student)
+        url = reverse("inventory:device_list")
+        devices = Device.objects.order_by("pk").values()
+        original_devices = list(devices)
+
+        missing_id = uuid4()
+        for filters, expected_status in (
+            ({"building": "not-a-uuid"}, 400),
+            ({"building": self.building_a.pk, "room": "not-a-uuid"}, 400),
+            ({"building": missing_id}, 403),
+            ({"building": self.building_a.pk, "room": missing_id}, 403),
+        ):
+            with self.subTest(filters=filters):
+                response = self.client.get(url, filters)
+
+                self.assertEqual(response.status_code, expected_status)
+                for device in original_devices:
+                    self.assertNotContains(
+                        response, device["name"], status_code=expected_status
+                    )
+                self.assertEqual(list(devices.all()), original_devices)
+                self.assertFalse(DeviceOperation.objects.exists())
+
+    def test_device_name_with_markup_characters_is_rendered_as_text(self):
+        # S-06 / SEC-REQ-06
+        self.device_a.name = "校园 <快洗> & 烘干"
+        self.device_a.save(update_fields=["name"])
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse("inventory:device_list"))
+
+        self.assertContains(response, "校园 &lt;快洗&gt; &amp; 烘干")
+        self.assertNotContains(response, self.device_a.name)
 
     def test_manager_view_and_filter_choices_are_scoped_to_assignments(self):
         self.client.force_login(self.manager_a)
