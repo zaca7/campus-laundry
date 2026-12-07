@@ -15,7 +15,9 @@ $env:DJANGO_DEBUG = '1'
 .\.venv\Scripts\python.exe .\src\manage.py runserver
 ```
 
-打开 `http://127.0.0.1:8000/` 查看 Django 启动页。新开 PowerShell 时，在当前会话重新设置 `DJANGO_SECRET_KEY` 与 `DJANGO_DEBUG` 后再启动。部署环境使用独立的持久密钥，并按实际域名配置 `DJANGO_ALLOWED_HOSTS`，多个主机名用逗号分隔。
+打开 `http://127.0.0.1:8000/`，未登录时会进入登录页。新开 PowerShell 时，在当前会话重新设置 `DJANGO_SECRET_KEY` 与 `DJANGO_DEBUG` 后再启动。部署环境使用独立的持久密钥，并按实际域名配置 `DJANGO_ALLOWED_HOSTS`，多个主机名用逗号分隔。
+
+首次配置本地账号时，在同一 PowerShell 会话执行 `.\.venv\Scripts\python.exe .\src\manage.py createsuperuser` 建立 Django 后台管理员。然后通过 `/admin/` 创建业务账号并为每个账号选一个业务组。迁移已创建 `logistics`（后勤）、`building_manager`（楼栋管理员）和 `student`（学生）。业务角色和 Django 后台权限独立配置。
 
 ## 项目目录
 
