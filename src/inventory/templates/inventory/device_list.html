@@ -1,0 +1,139 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}洗衣设备{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+  <script src="{% static 'inventory/device-filters.js' %}" defer></script>
+{% endblock %}
+
+{% block header_action %}
+  <form action="{% url 'accounts:logout' %}" method="post">
+    {% csrf_token %}
+    <button type="submit" class="button button-outline">退出登录</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading" aria-labelledby="devices-title">
+      <a href="{% url 'accounts:home' %}">返回工作台</a>
+      <h1 id="devices-title">洗衣设备</h1>
+      <p>
+        {% if role == "building_manager" %}查看和管理已授权楼栋的设备。
+        {% elif role == "logistics" %}查看各楼栋设备并管理临时上下线。
+        {% else %}查看设备状态、等待人数和开放时段。{% endif %}
+      </p>
+    </section>
+
+    {% for message in messages %}
+      <p class="inventory-feedback {{ message.tags }}" role="status">{{ message }}</p>
+    {% endfor %}
+
+    {% if role == "student" and not form.errors %}
+      {% include "queues/current_queue.html" %}
+    {% endif %}
+
+    <form class="inventory-filter" method="get" action="{% url 'inventory:device_list' %}" aria-label="筛选设备">
+      {% for field in form %}
+        <div class="form-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <div class="filter-actions">
+        <button type="submit" class="button button-primary">筛选</button>
+        {% if form.building.value or form.room.value %}
+          <a href="{% url 'inventory:device_list' %}">清除筛选</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if not form.errors %}
+      <section class="inventory-results" aria-labelledby="results-title">
+        <header class="inventory-results-header">
+          <h2 id="results-title">设备列表</h2>
+          <p>共 {{ rows|length }} 台</p>
+        </header>
+        {% if rows %}
+          <ul class="device-grid" role="list">
+            {% for row in rows %}
+            {% with device=row.device actions=row.actions %}
+              <li class="device-card">
+                <div class="device-card-heading">
+                  <div>
+                    <p class="device-type">{{ device.get_device_type_display }} · {{ device.asset_tag }}</p>
+                    <h3>{{ device.name }}</h3>
+                  </div>
+                  {% if device.is_online %}
+                    <span class="device-status" data-state="{{ device.state }}">{{ device.get_state_display }}</span>
+                  {% else %}
+                    <span class="device-status">已下线</span>
+                  {% endif %}
+                </div>
+                <dl class="device-details">
+                  <div>
+                    <dt>位置</dt>
+                    <dd>{{ device.room.building.campus.name }} · {{ device.room.building.name }} · {{ device.room.name }}</dd>
+                  </div>
+                  {% if not device.is_online %}
+                    <div>
+                      <dt>下线前状态</dt>
+                      <dd>{{ device.get_state_display }}</dd>
+                    </div>
+                  {% endif %}
+                  <div>
+                    <dt>排队人数</dt>
+                    <dd>{{ device.queue_size }} / {{ device.queue_limit }} 人</dd>
+                  </div>
+                  {% if role == "student" %}
+                    <div>
+                      <dt>预计等待</dt>
+                      <dd>约 {{ row.estimate }}</dd>
+                    </div>
+                  {% endif %}
+                  <div>
+                    <dt>开放时段</dt>
+                    <dd>
+                      {% if device.room.opens_at is None %}全天开放
+                      {% else %}
+                        {{ device.room.opens_at|time:"H:i" }}–{{ device.room.closes_at|time:"H:i" }}{% if device.room.opens_at > device.room.closes_at %}（次日关门）{% endif %}
+                      {% endif %}
+                    </dd>
+                  </div>
+                </dl>
+                {% if actions %}
+                  <form method="post" class="device-actions" aria-label="管理 {{ device.asset_tag }}">
+                    {% csrf_token %}
+                    {% for action in actions %}
+                      <button class="button button-outline" type="submit"
+                              formaction="{% url 'inventory:device_operation' device.pk action.value %}{% querystring %}">
+                        {{ action.label }}
+                      </button>
+                    {% endfor %}
+                  </form>
+                {% endif %}
+                {% if role == "student" %}
+                  {% if row.join_block_reason %}
+                    <p class="queue-note">{{ row.join_block_reason }}</p>
+                  {% elif not current_queue %}
+                    <form method="post" class="device-actions" aria-label="加入 {{ device.asset_tag }} 排队"
+                          action="{% url 'queues:join' device.pk %}{% querystring %}">
+                      {% csrf_token %}
+                      <button class="button button-primary" type="submit">加入排队</button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+              </li>
+              {% endwith %}
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="inventory-empty">当前范围内没有可查看的设备。</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

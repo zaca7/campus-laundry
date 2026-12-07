@@ -12,6 +12,7 @@
 {% block content %}
   <div class="workspace">
     <h1>{{ role.label }}工作台</h1>
+    <p class="workspace-navigation"><a href="{% url 'inventory:device_list' %}">查看洗衣设备</a></p>
     <div class="account-panel">
       <h2>账户信息</h2>
       <dl class="account-details">

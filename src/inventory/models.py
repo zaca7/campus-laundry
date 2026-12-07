@@ -1,0 +1,173 @@
+from datetime import time
+from uuid import uuid4
+
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models
+from django.db.models import F, Q
+
+from accounts.roles import Role
+
+
+class Campus(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+
+class Building(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    campus = models.ForeignKey(Campus, on_delete=models.PROTECT, related_name="buildings")
+    code = models.CharField(max_length=32)
+    name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["campus", "code"], name="uq_building_code_in_campus"
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class LaundryRoom(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    building = models.ForeignKey(
+        Building, on_delete=models.PROTECT, related_name="laundry_rooms"
+    )
+    code = models.CharField(max_length=32)
+    name = models.CharField(max_length=100)
+    opens_at = models.TimeField(default=time(6), null=True, blank=True)
+    closes_at = models.TimeField(default=time(23), null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["building", "code"], name="uq_room_code_in_building"
+            ),
+            # 起止时刻同时为空表示全天，拒绝只设置了一端的配置。
+            models.CheckConstraint(
+                condition=Q(opens_at__isnull=True, closes_at__isnull=True)
+                | (
+                    Q(opens_at__isnull=False, closes_at__isnull=False)
+                    & ~Q(opens_at=F("closes_at"))
+                ),
+                name="ck_room_operating_hours",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class DeviceType(models.TextChoices):
+    WASHER = "WASHER", "洗衣机"
+    DRYER = "DRYER", "烘干机"
+
+
+class DeviceState(models.TextChoices):
+    IDLE = "IDLE", "空闲"
+    IN_USE = "IN_USE", "使用中"
+    AWAITING_PICKUP = "AWAITING_PICKUP", "洗完待取"
+    MAINTENANCE = "MAINTENANCE", "检修中"
+    UNKNOWN = "UNKNOWN", "状态不明"
+
+
+class DeviceAction(models.TextChoices):
+    TAKE_OFFLINE = "take-offline", "临时下线"
+    BRING_ONLINE = "bring-online", "重新上线"
+    REPORT_FAULT = "report-fault", "报修"
+    RESTORE = "restore", "核实并恢复"
+    VERIFY = "verify", "现场核实可用"
+
+
+class Device(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    room = models.ForeignKey(LaundryRoom, on_delete=models.PROTECT, related_name="devices")
+    asset_tag = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=100)
+    device_type = models.CharField(
+        max_length=16, choices=DeviceType, default=DeviceType.WASHER
+    )
+    state = models.CharField(
+        max_length=16, choices=DeviceState, default=DeviceState.UNKNOWN
+    )
+    is_online = models.BooleanField(default=False)
+    confirm_seconds = models.PositiveIntegerField(
+        default=600, validators=[MinValueValidator(1)]
+    )
+    expected_usage_seconds = models.PositiveIntegerField(
+        default=1800, validators=[MinValueValidator(1)]
+    )
+    maintenance_seconds = models.PositiveIntegerField(
+        default=21600, validators=[MinValueValidator(1)]
+    )
+    queue_limit = models.PositiveSmallIntegerField(
+        default=15, validators=[MinValueValidator(1)]
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(device_type__in=DeviceType.values), name="ck_device_type"
+            ),
+            models.CheckConstraint(
+                condition=Q(state__in=DeviceState.values), name="ck_device_state"
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    confirm_seconds__gt=0,
+                    expected_usage_seconds__gt=0,
+                    maintenance_seconds__gt=0,
+                    queue_limit__gt=0,
+                ),
+                name="ck_device_positive_settings",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.asset_tag} · {self.name}"
+
+
+class BuildingManagerAssignment(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="building_manager_assignments",
+        limit_choices_to={"groups__name": Role.BUILDING_MANAGER.value},
+    )
+    building = models.ForeignKey(
+        Building, on_delete=models.PROTECT, related_name="manager_assignments"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "building"], name="uq_manager_building"
+            ),
+        ]
+
+
+class DeviceOperation(models.Model):
+    device = models.ForeignKey(Device, on_delete=models.PROTECT, related_name="operations")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=16, choices=DeviceAction)
+    previous_state = models.CharField(max_length=16, choices=DeviceState)
+    next_state = models.CharField(max_length=16, choices=DeviceState)
+    was_online = models.BooleanField()
+    is_online = models.BooleanField()
+    created_at = models.DateTimeField(auto_now_add=True)
