@@ -225,7 +225,7 @@ h2 {
   color: var(--accent);
 }
 
-:where(input, button):focus-visible, .form-error:focus {
+:where(input, button, select, a):focus-visible, .form-error:focus {
   position: relative;
   z-index: 1;
   outline: 2px solid var(--focus);
@@ -238,6 +238,16 @@ h2 {
 
 .workspace {
   padding-block-start: clamp(0.75rem, 4vw, 3rem);
+}
+
+.workspace-navigation {
+  margin-block-start: 0.75rem;
+}
+
+.workspace-navigation a {
+  color: var(--accent);
+  font-weight: 650;
+  text-underline-offset: 0.2em;
 }
 
 .account-panel {
@@ -321,7 +331,7 @@ h2 {
     border: 1px solid ButtonText;
   }
 
-  :where(input, button):focus-visible, .form-error:focus {
+  :where(input, button, select, a):focus-visible, .form-error:focus {
     outline-color: Highlight;
   }
 }

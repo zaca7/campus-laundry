@@ -84,6 +84,14 @@ class DeviceState(models.TextChoices):
     UNKNOWN = "UNKNOWN", "状态不明"
 
 
+class DeviceAction(models.TextChoices):
+    TAKE_OFFLINE = "take-offline", "临时下线"
+    BRING_ONLINE = "bring-online", "重新上线"
+    REPORT_FAULT = "report-fault", "报修"
+    RESTORE = "restore", "核实并恢复"
+    VERIFY = "verify", "现场核实可用"
+
+
 class Device(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     room = models.ForeignKey(LaundryRoom, on_delete=models.PROTECT, related_name="devices")
@@ -152,3 +160,14 @@ class BuildingManagerAssignment(models.Model):
                 fields=["user", "building"], name="uq_manager_building"
             ),
         ]
+
+
+class DeviceOperation(models.Model):
+    device = models.ForeignKey(Device, on_delete=models.PROTECT, related_name="operations")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=16, choices=DeviceAction)
+    previous_state = models.CharField(max_length=16, choices=DeviceState)
+    next_state = models.CharField(max_length=16, choices=DeviceState)
+    was_online = models.BooleanField()
+    is_online = models.BooleanField()
+    created_at = models.DateTimeField(auto_now_add=True)
