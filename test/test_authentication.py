@@ -50,6 +50,44 @@ class AuthenticationTests(TestCase):
                 self.assertContains(response, f"{role.label}工作台")
                 self.assertEqual(client.session[SESSION_KEY], str(self.users[role].pk))
 
+    def test_successful_login_rotates_the_anonymous_session_key(self):
+        # FR-01 / SEC-REQ-01
+        initial_key = self.client.session.session_key
+        self.assertIsNotNone(initial_key)
+
+        self.sign_in(self.client, Role.STUDENT)
+
+        session = self.client.session
+        self.assertNotEqual(session.session_key, initial_key)
+        self.assertEqual(session[SESSION_KEY], str(self.users[Role.STUDENT].pk))
+
+    def test_login_requires_a_valid_csrf_token(self):
+        # SEC-REQ-07
+        client = Client(enforce_csrf_checks=True)
+        login_page = client.get(reverse("accounts:login"))
+        self.assertContains(login_page, 'name="csrfmiddlewaretoken"')
+
+        self.assertEqual(self.sign_in(client, Role.STUDENT).status_code, 403)
+        self.assertNotIn(SESSION_KEY, client.session)
+
+        token = client.cookies[settings.CSRF_COOKIE_NAME].value
+        response = self.sign_in(client, Role.STUDENT, csrfmiddlewaretoken=token)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(client.session[SESSION_KEY], str(self.users[Role.STUDENT].pk))
+
+    def test_login_rejection_uses_the_same_message_for_unknown_accounts(self):
+        # FR-01 / SEC-REQ-01
+        wrong_password = f"{self.password}x"
+        known = self.sign_in(Client(), Role.STUDENT, password=wrong_password)
+        unknown = self.sign_in(
+            Client(), Role.STUDENT, username="unknown_account", password=wrong_password
+        )
+
+        known_errors = list(known.context["form"].non_field_errors())
+        unknown_errors = list(unknown.context["form"].non_field_errors())
+        self.assertTrue(known_errors)
+        self.assertEqual(unknown_errors, known_errors)
+
     def test_wrong_password_does_not_create_an_authenticated_session(self):
         # FR-01 / SEC-REQ-01
         response = self.sign_in(
