@@ -6,10 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{% endblock %} · 校园洗衣房</title>
     <link rel="stylesheet" href="{% static 'accounts/accounts.css' %}">
+    {% block head %}{% endblock %}
   </head>
   <body>
-    <main class="panel">
-      <p class="site-name">校园洗衣房</p>
+    <header class="site-header page-width">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>校园洗衣房</span>
+      </div>
+      {% block header_action %}{% endblock %}
+    </header>
+    <main class="page-width">
       {% block content %}{% endblock %}
     </main>
   </body>

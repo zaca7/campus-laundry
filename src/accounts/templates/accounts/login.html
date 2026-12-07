@@ -1,13 +1,56 @@
 {% extends "accounts/base.html" %}
+{% load static %}
 
 {% block title %}登录{% endblock %}
 
+{% block head %}
+  <script src="{% static 'accounts/sign-in.js' %}" defer></script>
+{% endblock %}
+
 {% block content %}
-  <h1>登录</h1>
-  <form action="{% url 'accounts:login' %}" method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    <button type="submit">登录</button>
-  </form>
+  <div class="signin-layout">
+    <div class="signin-panel">
+      <div class="signin-content">
+        <h1 id="signin-title">登录</h1>
+        <p class="signin-intro">请使用管理员分配的账号登录。</p>
+
+        <form class="signin-form" action="{% url 'accounts:login' %}" method="post" aria-labelledby="signin-title">
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="form-error" tabindex="-1" data-signin-error>
+              {{ form.non_field_errors }}
+            </div>
+          {% endif %}
+
+          <div class="form-field">
+            {{ form.username.label_tag }}
+            {{ form.username }}
+            {{ form.username.errors }}
+          </div>
+
+          <div class="form-field">
+            {{ form.password.label_tag }}
+            <div class="password-field">
+              {{ form.password }}
+              <button type="button" class="password-toggle"
+                      aria-controls="{{ form.password.id_for_label }}" data-password-toggle hidden>显示密码</button>
+            </div>
+            {{ form.password.errors }}
+          </div>
+
+          {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+          <button type="submit" class="button button-primary">登录</button>
+        </form>
+      </div>
+    </div>
+
+    <picture class="signin-photo">
+      <source media="(max-width: 47.999rem)"
+              srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+      <source type="image/webp"
+              srcset="{% static 'accounts/laundry-room-560.webp' %} 560w, {% static 'accounts/laundry-room-1120.webp' %} 1120w"
+              sizes="(min-width: 74rem) 35rem, 46vw">
+      <img src="{% static 'accounts/laundry-room.jpg' %}" alt="" width="560" height="700" fetchpriority="high">
+    </picture>
+  </div>
 {% endblock %}
