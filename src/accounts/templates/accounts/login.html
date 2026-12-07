@@ -1,0 +1,13 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}登录{% endblock %}
+
+{% block content %}
+  <h1>登录</h1>
+  <form action="{% url 'accounts:login' %}" method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button type="submit">登录</button>
+  </form>
+{% endblock %}

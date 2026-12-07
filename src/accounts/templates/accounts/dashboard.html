@@ -1,0 +1,12 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}{{ role.label }}工作台{% endblock %}
+
+{% block content %}
+  <h1>{{ role.label }}工作台</h1>
+  <p>当前账号：{{ request.user.get_username }}</p>
+  <form action="{% url 'accounts:logout' %}" method="post">
+    {% csrf_token %}
+    <button type="submit">退出登录</button>
+  </form>
+{% endblock %}

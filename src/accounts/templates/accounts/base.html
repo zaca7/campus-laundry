@@ -1,0 +1,16 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} · 校园洗衣房</title>
+    <link rel="stylesheet" href="{% static 'accounts/accounts.css' %}">
+  </head>
+  <body>
+    <main class="panel">
+      <p class="site-name">校园洗衣房</p>
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+from django.contrib.auth.views import LoginView, LogoutView
+from django.urls import path
+
+from . import views
+from .roles import Role
+
+app_name = "accounts"
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("login/", LoginView.as_view(template_name="accounts/login.html"), name="login"),
+    path("logout/", LogoutView.as_view(), name="logout"),
+    path("logistics/", views.dashboard, {"role": Role.LOGISTICS}, name="logistics"),
+    path(
+        "building-manager/",
+        views.dashboard,
+        {"role": Role.BUILDING_MANAGER},
+        name="building_manager",
+    ),
+    path("student/", views.dashboard, {"role": Role.STUDENT}, name="student"),
+]
