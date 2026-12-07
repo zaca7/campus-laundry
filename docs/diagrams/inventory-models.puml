@@ -1,0 +1,85 @@
+@startuml
+title 设备台账与操作记录 · inventory 0001–0002
+hide methods
+hide circle
+skinparam shadowing false
+skinparam nodesep 100
+skinparam defaultFontName Microsoft YaHei
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F4F8F7
+skinparam classBorderColor #50726E
+skinparam ArrowColor #365A57
+skinparam packageStyle rectangle
+
+class Campus {
+  id : UUIDField «PK»
+  code : CharField[32] «unique»
+  name : CharField[100]
+  created_at : DateTimeField
+  updated_at : DateTimeField
+}
+class Building {
+  id : UUIDField «PK»
+  campus : ForeignKey
+  code : CharField[32]
+  name : CharField[100]
+  created_at : DateTimeField
+  updated_at : DateTimeField
+}
+class LaundryRoom {
+  id : UUIDField «PK»
+  building : ForeignKey
+  code : CharField[32]
+  name : CharField[100]
+  opens_at : TimeField? = 06:00
+  closes_at : TimeField? = 23:00
+  created_at : DateTimeField
+  updated_at : DateTimeField
+}
+class Device {
+  id : UUIDField «PK»
+  room : ForeignKey
+  asset_tag : CharField[64] «unique»
+  name : CharField[100]
+  device_type : CharField[16] = WASHER
+  state : CharField[16] = UNKNOWN
+  is_online : BooleanField = False
+  confirm_seconds : PositiveIntegerField = 600
+  expected_usage_seconds : PositiveIntegerField = 1800
+  maintenance_seconds : PositiveIntegerField = 21600
+  queue_limit : PositiveSmallIntegerField = 15
+  created_at : DateTimeField
+  updated_at : DateTimeField
+}
+class BuildingManagerAssignment {
+  id : BigAutoField «PK»
+  user : ForeignKey
+  building : ForeignKey
+  created_at : DateTimeField
+}
+class DeviceOperation <<0002>> {
+  id : BigAutoField «PK»
+  device : ForeignKey
+  actor : ForeignKey
+  action : CharField[16]
+  previous_state : CharField[16]
+  next_state : CharField[16]
+  was_online : BooleanField
+  is_online : BooleanField
+  created_at : DateTimeField
+}
+class "AUTH_USER_MODEL" as User <<Django>>
+Campus "1" -right- "0..*" Building
+Building "1" -- "0..*" LaundryRoom
+LaundryRoom "1" -- "0..*" Device
+Building "1" -right- "0..*" BuildingManagerAssignment
+User "1" -- "0..*" BuildingManagerAssignment
+Device "1" -right- "0..*" DeviceOperation
+User "1" -- "0..*" DeviceOperation
+legend left
+  组合唯一键　Building(campus, code) · LaundryRoom(building, code)
+  　　　　　　BuildingManagerAssignment(user, building)
+  CharField[n] 的 n 是字符上限。所有外键均为 PROTECT。
+  ? 表示允许 NULL，两项运营时刻同时为空表示全天。
+endlegend
+@enduml
