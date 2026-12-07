@@ -50,6 +50,28 @@ class AuthenticationTests(TestCase):
                 self.assertContains(response, f"{role.label}工作台")
                 self.assertEqual(client.session[SESSION_KEY], str(self.users[role].pk))
 
+    def test_wrong_password_does_not_create_an_authenticated_session(self):
+        # FR-01 / SEC-REQ-01
+        response = self.sign_in(
+            self.client, Role.STUDENT, password=f"{self.password}x"
+        )
+
+        self.assertTemplateUsed(response, "accounts/login.html")
+        self.assertTrue(response.context["form"].non_field_errors())
+        self.assertNotIn(SESSION_KEY, self.client.session)
+
+    def test_inactive_account_does_not_create_an_authenticated_session(self):
+        # FR-01 / SEC-REQ-01
+        student = self.users[Role.STUDENT]
+        student.is_active = False
+        student.save(update_fields=["is_active"])
+
+        response = self.sign_in(self.client, Role.STUDENT)
+
+        self.assertTemplateUsed(response, "accounts/login.html")
+        self.assertTrue(response.context["form"].non_field_errors())
+        self.assertNotIn(SESSION_KEY, self.client.session)
+
     def test_anonymous_requests_redirect_to_login(self):
         # S-01
         for name in ("home", *Role.values):
