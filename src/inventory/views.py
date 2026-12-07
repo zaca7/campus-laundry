@@ -1,16 +1,25 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Q
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
 from accounts.roles import Role, get_role
+from queues.models import QueueEntry
+from queues.services import estimated_wait, join_block_reason, people_ahead
 
 from .forms import DeviceFilterForm
 from .models import Building, Device, DeviceAction, LaundryRoom
 from .services import available_device_actions, operate_device
+
+
+def redirect_to_device_list(request):
+    filters = {name: request.GET[name] for name in ("building", "room") if request.GET.get(name)}
+    return HttpResponseRedirect(reverse("inventory:device_list", query=filters))
 
 
 @login_required
@@ -40,20 +49,45 @@ def device_list(request):
     devices = (
         Device.objects.filter(room__building_id__in=building_ids)
         .select_related("room__building__campus")
+        .annotate(queue_size=Count(
+            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.QUEUED_STATES)
+        ))
         .order_by(
             "room__building__campus__code", "room__building__code", "room__code", "asset_tag"
         )
     )
+    current_queue = None
     if role == Role.STUDENT:
         devices = devices.filter(is_online=True)
+        entry = QueueEntry.objects.select_related("device__room__building__campus").filter(
+            active_student_id=request.user.pk
+        ).first()
+        if entry:
+            ahead = people_ahead(entry)
+            current_queue = {"entry": entry}
+            if ahead is not None:
+                current_queue.update(
+                    position=ahead + 1, ahead=ahead, estimate=estimated_wait(entry.device, ahead)
+                )
     if building := form.cleaned_data["building"]:
         devices = devices.filter(room__building=building)
     if room := form.cleaned_data["room"]:
         devices = devices.filter(room=room)
 
-    rows = [(device, available_device_actions(device, role)) for device in devices]
+    local_now = timezone.localtime()
+    rows = []
+    for device in devices:
+        row = {"device": device, "actions": available_device_actions(device, role)}
+        if role == Role.STUDENT:
+            row.update(
+                estimate=estimated_wait(device, device.queue_size),
+                join_block_reason=join_block_reason(device, device.queue_size, local_now),
+            )
+        rows.append(row)
     return render(
-        request, "inventory/device_list.html", {"form": form, "role": role, "rows": rows}
+        request,
+        "inventory/device_list.html",
+        {"form": form, "role": role, "rows": rows, "current_queue": current_queue},
     )
 
 
@@ -69,5 +103,4 @@ def device_operation(request, device_id, operation):
         messages.success(request, f"{action.label}成功。")
     else:
         messages.warning(request, "设备当前状态不支持此操作，请查看列表中的可用操作。")
-    filters = {name: request.GET[name] for name in ("building", "room") if request.GET.get(name)}
-    return HttpResponseRedirect(reverse("inventory:device_list", query=filters))
+    return redirect_to_device_list(request)

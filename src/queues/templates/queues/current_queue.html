@@ -1,0 +1,32 @@
+<section class="current-queue" aria-labelledby="queue-title">
+  <h2 id="queue-title">我的排队</h2>
+  {% if current_queue %}
+    {% with entry=current_queue.entry %}
+      <div class="current-queue-summary">
+        <div>
+          <p class="current-queue-device">{{ entry.device.name }} · {{ entry.get_state_display }}</p>
+          <p class="queue-note">
+            {% if entry.device.is_online %}
+              {{ entry.device.room.building.name }} · {{ entry.device.room.name }}
+            {% else %}设备已下线{% endif %}
+          </p>
+        </div>
+        {% if current_queue.position %}
+          <dl class="queue-metrics">
+            <div><dt>当前排位</dt><dd>第 {{ current_queue.position }} 位</dd></div>
+            <div><dt>前方人数</dt><dd>{{ current_queue.ahead }} 人</dd></div>
+            <div><dt>预计等待</dt><dd>约 {{ current_queue.estimate }}</dd></div>
+          </dl>
+        {% endif %}
+        {% if entry.state == "WAITING" %}
+          <form method="post" action="{% url 'queues:cancel' entry.pk %}{% querystring %}">
+            {% csrf_token %}
+            <button class="button button-outline" type="submit">取消排队</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endwith %}
+  {% else %}
+    <p class="queue-note">当前没有有效排队。每个账号同时可排一台设备。</p>
+  {% endif %}
+</section>

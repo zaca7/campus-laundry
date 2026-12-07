@@ -23,9 +23,17 @@
       <p>
         {% if role == "building_manager" %}查看和管理已授权楼栋的设备。
         {% elif role == "logistics" %}查看各楼栋设备并管理临时上下线。
-        {% else %}按楼栋和洗衣房查找设备，查看当前使用状态。{% endif %}
+        {% else %}查看设备状态、等待人数和开放时段。{% endif %}
       </p>
     </section>
+
+    {% for message in messages %}
+      <p class="inventory-feedback {{ message.tags }}" role="status">{{ message }}</p>
+    {% endfor %}
+
+    {% if role == "student" and not form.errors %}
+      {% include "queues/current_queue.html" %}
+    {% endif %}
 
     <form class="inventory-filter" method="get" action="{% url 'inventory:device_list' %}" aria-label="筛选设备">
       {% for field in form %}
@@ -43,10 +51,6 @@
       </div>
     </form>
 
-    {% for message in messages %}
-      <p class="inventory-feedback {{ message.tags }}" role="status">{{ message }}</p>
-    {% endfor %}
-
     {% if not form.errors %}
       <section class="inventory-results" aria-labelledby="results-title">
         <header class="inventory-results-header">
@@ -55,7 +59,8 @@
         </header>
         {% if rows %}
           <ul class="device-grid" role="list">
-            {% for device, actions in rows %}
+            {% for row in rows %}
+            {% with device=row.device actions=row.actions %}
               <li class="device-card">
                 <div class="device-card-heading">
                   <div>
@@ -80,8 +85,23 @@
                     </div>
                   {% endif %}
                   <div>
-                    <dt>排队</dt>
-                    <dd>暂未启用</dd>
+                    <dt>排队人数</dt>
+                    <dd>{{ device.queue_size }} / {{ device.queue_limit }} 人</dd>
+                  </div>
+                  {% if role == "student" %}
+                    <div>
+                      <dt>预计等待</dt>
+                      <dd>约 {{ row.estimate }}</dd>
+                    </div>
+                  {% endif %}
+                  <div>
+                    <dt>开放时段</dt>
+                    <dd>
+                      {% if device.room.opens_at is None %}全天开放
+                      {% else %}
+                        {{ device.room.opens_at|time:"H:i" }}–{{ device.room.closes_at|time:"H:i" }}{% if device.room.opens_at > device.room.closes_at %}（次日关门）{% endif %}
+                      {% endif %}
+                    </dd>
                   </div>
                 </dl>
                 {% if actions %}
@@ -95,7 +115,19 @@
                     {% endfor %}
                   </form>
                 {% endif %}
+                {% if role == "student" %}
+                  {% if row.join_block_reason %}
+                    <p class="queue-note">{{ row.join_block_reason }}</p>
+                  {% elif not current_queue %}
+                    <form method="post" class="device-actions" aria-label="加入 {{ device.asset_tag }} 排队"
+                          action="{% url 'queues:join' device.pk %}{% querystring %}">
+                      {% csrf_token %}
+                      <button class="button button-primary" type="submit">加入排队</button>
+                    </form>
+                  {% endif %}
+                {% endif %}
               </li>
+              {% endwith %}
             {% endfor %}
           </ul>
         {% else %}

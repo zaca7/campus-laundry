@@ -30,7 +30,7 @@
   padding: clamp(1rem, 3vw, 1.5rem);
 }
 
-.inventory-filter, .device-card, .inventory-empty {
+.inventory-filter, .device-card, .inventory-empty, .current-queue {
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--surface);
@@ -66,6 +66,38 @@
 
 .filter-actions .button-primary {
   margin-block-start: 0;
+}
+
+.current-queue {
+  display: grid;
+  gap: 0.75rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  overflow-wrap: anywhere;
+}
+
+.current-queue-summary, .queue-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.current-queue-summary {
+  justify-content: space-between;
+}
+
+.queue-metrics {
+  margin: 0;
+}
+
+.current-queue-device, .queue-metrics dd {
+  margin-inline-start: 0;
+  font-weight: 700;
+}
+
+.queue-note, .queue-metrics dt {
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .inventory-feedback {
@@ -173,6 +205,7 @@
 }
 
 .device-actions .button {
+  margin-block-start: 0;
   padding-inline: 0.75rem;
   font-size: 0.875rem;
 }
