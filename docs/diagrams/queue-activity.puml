@@ -1,0 +1,27 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+start
+:学生查看设备、队长、时段;
+if (在线、可入队、营业、未满\n且本人无有效记录？) then (是)
+  :加入队尾，显示本人排位;
+else (否)
+  :提示原因，保留原队列;
+  stop
+endif
+:等待轮到队首、设备空闲且可分配\n并有完整确认窗口;
+:通知队首及截止时刻;
+if (本人在截止前有效确认？) then (是)
+  :取得使用权;
+  :达到占用时长，转洗完待取;
+  :本楼管理员现场确认腾空;
+  :释放占用，重评队首;
+else (过号)
+  if (另有候排者？) then (有)
+    :原队首移尾，重评下一位;
+  else (无)
+    :结束原记录，释放个人名额;
+  endif
+endif
+stop
+@enduml

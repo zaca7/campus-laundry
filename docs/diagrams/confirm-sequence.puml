@@ -1,0 +1,18 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+actor "到号学生" as U
+participant "排队服务（目标）" as Q
+database "设备及排队记录" as D
+U -> Q : 确认本人当次到号
+group 单次数据库事务
+ Q -> D : 锁设备、资格，读服务器时间
+ alt 本人、当前资格有效、未到截止且设备可用
+  Q -> D : 写使用权、设备状态和审计
+  Q -> D : 提交事务
+ else 过期、重试或资格无效
+  Q -> Q : 保留原结果
+ end
+end
+Q --> U : 返回事务结果，无重复使用权
+@enduml

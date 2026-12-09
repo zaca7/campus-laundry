@@ -1,0 +1,29 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+left to right direction
+actor "未认证访问者" as U
+actor "已登录用户" as A
+rectangle "滥用场景与对应控制" {
+ usecase "M-01 冒用身份" as M1
+ usecase "M-02 越权或未经授权的操作" as M2
+ usecase "M-03 读取或变更他人记录" as M3
+ usecase "M-04 输入改变查询或页面含义" as M4
+ usecase "M-05 非法或重复取得资格" as M5
+ usecase "会话、登录节流" as C1
+ usecase "角色、楼栋、CSRF 与审计" as C2
+ usecase "按本人筛选" as C3
+ usecase "校验、参数绑定、转义" as C4
+ usecase "事务内重检期限与唯一性" as C5
+}
+U --> M1
+A --> M2
+A --> M3
+A --> M4
+A --> M5
+C1 ..> M1 : 缓解
+C2 ..> M2 : 缓解
+C3 ..> M3 : 缓解
+C4 ..> M4 : 缓解
+C5 ..> M5 : 缓解
+@enduml

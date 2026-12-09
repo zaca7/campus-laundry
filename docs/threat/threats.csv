@@ -1,0 +1,11 @@
+﻿编号,数据流图元素,威胁类型,场景描述,风险等级,对策,落地位置,状态
+T-01,加工：P1 登录认证,S 仿冒,M-01 连续尝试凭据可能冒用学生或管理账号。,高,SEC-REQ-01、SEC-REQ-02、SEC-REQ-08。统一失败提示，更新会话键，口令哈希，按账号节流并记失败事件。,src/accounts/urls.py 的 LoginView、src/accounts/forms.py、src/config/settings.py。限流拟接登录入口。,认证路径已测 F-01、S-01；S-08 为保护检查。限流及阈值另待评审与专例。
+T-02,加工：P6 故障检修,E 权限提升,M-02 管理员越出授权楼栋修改设备，影响该楼使用者。,高,SEC-REQ-03。服务端逐次校验角色和楼栋绑定；越楼 403，目标状态和审计数不变。,src/inventory/services.py 的 operate_device、src/accounts/roles.py,F-05、S-02、S-03 本地回归通过。
+T-03,加工：P3 入队、取消与关门清队,I 信息泄露,M-03 本人列表或操作反馈暴露他人的排队记录。,高,SEC-REQ-04。查询与取消均以登录学生限定记录；确认也须沿用此限制。,src/inventory/views.py 的 device_list、src/queues/services.py 的 cancel_queue；确认拟接 #14。,S-04 查询、取消已测；确认待验。
+T-04,"数据流""上线设备 / 筛选转义""：P2 设备上架与查询 → 学生",T 篡改,M-04 可控筛选值扩大结果，或设备名在列表中被解释为页面标记。,中,SEC-REQ-05、SEC-REQ-06。校验地点与类型，ORM 参数绑定，模板按文本转义。,src/inventory/forms.py、src/inventory/views.py、src/inventory/templates/inventory/device_list.html,S-05、S-06 现有筛选和显示入口回归通过。
+T-05,加工：P4 叫号确认,T 篡改,M-05 过期或重复的确认改变下一位资格，造成同机双占。,高,SEC-REQ-09、SEC-REQ-10。锁定设备与资格，按服务器时间重检本人、状态及期限，提交一次使用权。,目标 #14，拟在 src/queues/services.py 接入分配和确认事务。,F-12、F-13、F-18、C-02 待实现并验收。
+T-06,数据存储：D5 操作审计,R 抵赖,M-02 现场操作改变设备，事后无法判明操作者和原状态。,中,SEC-REQ-11。变更与包含人、时、对象及前后值的记录同事务提交，日志不存明文凭据。,src/inventory/services.py 的 operate_device、src/inventory/models.py 的 DeviceOperation；调队拟随 #14。,F-26 设备动作已测，腾空、调队及 S-08 脱敏全项待验。
+T-07,加工：P3 入队、取消与关门清队,D 拒绝服务,M-05 同一人重复占位或多人争最后名额，挤占其他学生资格。,中,SEC-REQ-09、SEC-REQ-13。锁学生和设备，锁内重检容量，生成列唯一约束兜底个人名额。,src/queues/services.py 的 join_queue、src/queues/models.py 的 uq_queue_active_student,C-01、F-19 最后一席已有本地 MySQL 并发证据；云环境待验。
+T-08,加工：P3 入队、取消与关门清队,T 篡改,M-02 借用已有会话发起未经本人同意的队列变更。,中,SEC-REQ-07。写入只接受 POST，校验 CSRF 及本人归属。,src/queues/views.py 的 join/cancel、src/config/settings.py 的 CsrfViewMiddleware,S-07 登录、退出、设备和排队现有写入口已测。
+T-09,加工：P7 通知下发与读取,I 信息泄露,M-03 叫号信息错投或他人可读取、标记该通知。,高,SEC-REQ-12。按业务事件解析收件人，查询和标已读绑定当前用户，同事件同人去重。,目标 #9，拟增 src/notifications/models.py 和 src/notifications/views.py。,F-25 收件人、未读数待验；他人标已读待补专项断言。
+T-10,加工：P3 入队、取消与关门清队,T 篡改,M-05 停运时旧资格继续获配，或重复清队误改跨夜占用。,中,SEC-REQ-10、SEC-REQ-13。复核运营窗口，关门只取消等待与到号，逐人通知，重复处理不得重复生效。,src/queues/services.py 的 join_block_reason；关门调度拟随 #11，叫号尾窗随 #14。,F-24 时段外禁入已测；F-21、F-22、F-23 尾窗、清队及跨夜待验。

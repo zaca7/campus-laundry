@@ -1,0 +1,28 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+left to right direction
+actor "后勤" as L
+actor "楼栋管理员" as B
+actor "学生" as S
+rectangle "校园洗衣房" {
+  usecase "登录与退出\nFR-01" as Login
+  usecase "建台账、设权限\nFR-02" as Assets
+  usecase "管理设备、现场腾空\nFR-07 / 08" as Site
+  usecase "授权范围内调队、查审计\nFR-09" as Audit
+  usecase "查设备、容量及时段\nFR-03 / 11 / 12" as Read
+  usecase "入队、查排位、取消\nFR-04 / 05" as Queue
+  usecase "确认到号、读本人通知\nFR-06 / 10" as Call
+}
+L --> Assets
+L --> Login
+L --> Audit
+B --> Audit
+B --> Login
+B --> Site
+S --> Login
+S --> Read
+S --> Queue
+S --> Call
+note bottom of Site : 临时上下线也向后勤开放。
+@enduml
