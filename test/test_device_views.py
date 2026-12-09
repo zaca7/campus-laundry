@@ -155,6 +155,32 @@ class DeviceViewTests(TestCase):
                 self.assertEqual((model_to_dict(self.device_a), self.device_a.updated_at), before)
                 self.assertEqual(DeviceOperation.objects.count(), 1)
 
+    def test_same_manager_can_report_a_fault_only_in_assigned_building(self):
+        # F-05 / S-02 / SEC-REQ-03
+        self.client.force_login(self.manager_a)
+        other_device_before = model_to_dict(self.device_b), self.device_b.updated_at
+
+        response = self.client.post(
+            self.operation_url(self.device_a, DeviceAction.REPORT_FAULT), follow=True
+        )
+        self.assertContains(response, "报修成功")
+        self.device_a.refresh_from_db()
+        self.assertEqual(self.device_a.state, DeviceState.MAINTENANCE)
+        operation = DeviceOperation.objects.get(device=self.device_a)
+        self.assertEqual(operation.actor, self.manager_a)
+        self.assertEqual(operation.previous_state, DeviceState.IDLE)
+        self.assertEqual(operation.next_state, DeviceState.MAINTENANCE)
+
+        response = self.client.post(
+            self.operation_url(self.device_b, DeviceAction.REPORT_FAULT)
+        )
+        self.assertEqual(response.status_code, 403)
+        self.device_b.refresh_from_db()
+        self.assertEqual(
+            (model_to_dict(self.device_b), self.device_b.updated_at), other_device_before
+        )
+        self.assertFalse(DeviceOperation.objects.filter(device=self.device_b).exists())
+
     def test_offline_online_and_verification_require_the_expected_state(self):
         # F-28
         self.client.force_login(self.manager_a)
