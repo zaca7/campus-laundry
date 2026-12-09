@@ -1,0 +1,27 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+left to right direction
+skinparam componentStyle rectangle
+[浏览器] as UI
+package "Django 应用" {
+ [账号与角色\naccounts] as A
+ [设备与现场操作\ninventory] as I
+ [排队与排位\nqueues] as Q
+ [通知与定时推进\n设计目标] as N
+ [Django ORM] as O
+}
+database "业务数据库" as D
+UI --> A : 会话
+UI --> I : 筛选、操作
+UI --> Q : 入队、取消
+I ..> A : 角色
+Q ..> A : 角色
+Q ..> I : 设备、时段
+N ..> Q : 叫号、清队
+A --> O
+I --> O
+Q --> O
+N ..> O
+O --> D
+@enduml

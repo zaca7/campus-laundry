@@ -1,0 +1,19 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+hide empty members
+class "User" as U
+class "Device" as D
+class "QueueEntry" as Q {
+ id : UUID
+ student : FK
+ device : FK
+ state : QueueState
+ active_student_id : bigint?
+ queued_at : datetime
+ created_at : datetime
+ updated_at : datetime
+}
+U "1" -- "0..*" Q : student
+D "1" -- "0..*" Q : device
+@enduml

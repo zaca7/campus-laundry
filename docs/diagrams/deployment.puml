@@ -1,0 +1,16 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+left to right direction
+node "用户终端" {
+ artifact "浏览器" as C
+}
+node "华为云应用端（目标）" {
+ component "HTTPS 入口" as G
+ component "Django / WSGI" as A
+}
+database "MySQL 8.0\n私网" as D
+C --> G : HTTPS
+G --> A : 应用请求
+A --> D : 受限业务账号
+@enduml

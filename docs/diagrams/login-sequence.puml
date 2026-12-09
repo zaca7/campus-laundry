@@ -1,0 +1,26 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+actor "用户" as U
+participant "CSRF 中间件" as C
+participant "LoginView / SignInForm" as V
+participant "Django auth" as A
+database "用户、会话" as DB
+U -> C : POST 表单和 CSRF 令牌
+alt 令牌无效
+ C --> U : 403
+else 校验通过
+ C -> V : 交付请求
+ V -> A : 验证凭据
+ A -> DB : ORM 读取账号
+ A -> A : 校验口令哈希
+ alt 认证成功
+  A --> V : 用户
+  V -> A : login，更新会话键
+  A -> DB : 持久化会话
+  V --> U : 重定向，返回会话 Cookie
+ else 凭据无效
+  V --> U : 表单错误，无新登录会话
+ end
+end
+@enduml
