@@ -124,9 +124,17 @@ class QueueTests(TestCase):
         # F-19, F-20
         used = account("running")
         returned = account("returned")
-        Device.objects.filter(pk=self.first.pk).update(queue_limit=2)
-        QueueEntry.objects.create(student=used, device=self.first, state=QueueState.IN_USE)
+        Device.objects.filter(pk=self.first.pk).update(queue_limit=1)
+        occupant = QueueEntry.objects.create(student=used, device=self.first, state=QueueState.IN_USE)
         waiting = QueueEntry.objects.create(student=returned, device=self.first)
+        response = self.client.post(join_url(self.first), follow=True)
+        self.assertContains(response, "1 / 1 人")
+        self.assertContains(response, "队列已满，预计等待约 30 分钟")
+        self.assertFalse(QueueEntry.objects.filter(student=self.student).exists())
+
+        # 当前使用者结束后，才可对同一台设备再次叫号。
+        QueueEntry.objects.filter(pk=occupant.pk).update(state=QueueState.COMPLETED)
+        Device.objects.filter(pk=self.first.pk).update(queue_limit=2)
         called = QueueEntry.objects.create(student=self.other, device=self.first, state=QueueState.CALLED)
         response = self.client.post(join_url(self.first), follow=True)
         self.assertContains(response, "2 / 2 人")

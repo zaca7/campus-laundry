@@ -90,6 +90,10 @@ class DeviceAction(models.TextChoices):
     REPORT_FAULT = "report-fault", "报修"
     RESTORE = "restore", "核实并恢复"
     VERIFY = "verify", "现场核实可用"
+    CONFIRM_USE = "confirm-use", "确认使用"
+    FINISH_USE = "finish-use", "使用到期"
+    CONFIRM_EMPTY = "confirm-empty", "确认腾空"
+    QUEUE_TIMING = "queue-timing", "修改排队时限"
 
 
 class Device(models.Model):
@@ -141,6 +145,24 @@ class Device(models.Model):
     def __str__(self):
         return f"{self.asset_tag} · {self.name}"
 
+    def change_status(self, action, actor, *, state, is_online=None):
+        """更新已加锁的设备并在同一事务中留痕。"""
+        previous_state = self.state
+        was_online = self.is_online
+        self.state = state
+        if is_online is not None:
+            self.is_online = is_online
+        self.save(update_fields=["state", "is_online", "updated_at"])
+        DeviceOperation.objects.create(
+            device=self,
+            actor=actor,
+            action=action,
+            previous_state=previous_state,
+            next_state=self.state,
+            was_online=was_online,
+            is_online=self.is_online,
+        )
+
 
 class BuildingManagerAssignment(models.Model):
     user = models.ForeignKey(
@@ -164,10 +186,12 @@ class BuildingManagerAssignment(models.Model):
 
 class DeviceOperation(models.Model):
     device = models.ForeignKey(Device, on_delete=models.PROTECT, related_name="operations")
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
     action = models.CharField(max_length=16, choices=DeviceAction)
     previous_state = models.CharField(max_length=16, choices=DeviceState)
     next_state = models.CharField(max_length=16, choices=DeviceState)
     was_online = models.BooleanField()
     is_online = models.BooleanField()
+    previous_timing = models.JSONField(null=True)
+    next_timing = models.JSONField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)

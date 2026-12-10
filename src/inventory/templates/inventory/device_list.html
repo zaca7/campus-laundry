@@ -115,6 +115,14 @@
                     {% endfor %}
                   </form>
                 {% endif %}
+                {% if role != "student" %}
+                  <div class="device-actions">
+                    <a href="{% url 'inventory:device_audit' device.pk %}">操作审计</a>
+                    {% if role == "building_manager" %}
+                      <a href="{% url 'inventory:queue_timing' device.pk %}{% querystring %}">排队时限</a>
+                    {% endif %}
+                  </div>
+                {% endif %}
                 {% if role == "student" %}
                   {% if row.join_block_reason %}
                     <p class="queue-note">{{ row.join_block_reason }}</p>

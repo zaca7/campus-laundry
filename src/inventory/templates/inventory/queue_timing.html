@@ -1,0 +1,23 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}排队时限{% endblock %}
+
+{% block content %}
+  <div class="workspace">
+    <p><a href="{% url 'inventory:device_list' %}{% querystring %}">返回洗衣设备</a></p>
+    <h1>{{ device }}的排队时限</h1>
+    <p>时限用于后续叫号、使用确认和报修。</p>
+    <form method="post" class="account-panel">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="form-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <button class="button button-primary" type="submit">保存时限</button>
+    </form>
+  </div>
+{% endblock %}

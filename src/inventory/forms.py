@@ -1,5 +1,7 @@
 from django import forms
 
+from .models import Device
+
 
 class BuildingChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, building):
@@ -41,3 +43,14 @@ class DeviceFilterForm(forms.Form):
         if building and room and room.building_id != building.pk:
             self.add_error("room", "请选择该楼栋内的洗衣房，或选择全部洗衣房。")
         return cleaned_data
+
+
+class QueueTimingForm(forms.ModelForm):
+    class Meta:
+        model = Device
+        fields = ("confirm_seconds", "expected_usage_seconds", "maintenance_seconds")
+        labels = {
+            "confirm_seconds": "确认窗口（秒）",
+            "expected_usage_seconds": "预计占用（秒）",
+            "maintenance_seconds": "检修保位（秒）",
+        }

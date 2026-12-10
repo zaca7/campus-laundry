@@ -4,12 +4,31 @@
     {% with entry=current_queue.entry %}
       <div class="current-queue-summary">
         <div>
-          <p class="current-queue-device">{{ entry.device.name }} · {{ entry.get_state_display }}</p>
+          <p class="current-queue-device">
+            {{ entry.device.name }} ·
+            {% if entry.state == "IN_USE" and entry.device.state == "AWAITING_PICKUP" %}洗完待取
+            {% else %}{{ entry.get_state_display }}{% endif %}
+          </p>
           <p class="queue-note">
             {% if entry.device.is_online %}
               {{ entry.device.room.building.name }} · {{ entry.device.room.name }}
             {% else %}设备已下线{% endif %}
           </p>
+          {% if entry.state == "CALLED" and entry.confirm_by %}
+            {% if current_queue.confirm_expired %}
+              <p class="queue-note">本次叫号已到期，等待队列更新。</p>
+            {% else %}
+              <p class="queue-note">请在 {{ entry.confirm_by|date:"Y-m-d H:i:s" }} 前确认使用。</p>
+            {% endif %}
+          {% elif entry.state == "IN_USE" %}
+            {% if entry.device.state == "AWAITING_PICKUP" %}
+              <p class="queue-note">请取走衣物，并请楼栋管理员现场确认腾空。</p>
+            {% elif entry.use_until %}
+              <p class="queue-note">预计 {{ entry.use_until|date:"Y-m-d H:i:s" }} 洗完。</p>
+            {% endif %}
+          {% elif entry.state == "HELD" and entry.held_until %}
+            <p class="queue-note">检修保位至 {{ entry.held_until|date:"Y-m-d H:i:s" }}。</p>
+          {% endif %}
         </div>
         {% if current_queue.position %}
           <dl class="queue-metrics">
@@ -18,7 +37,13 @@
             <div><dt>预计等待</dt><dd>约 {{ current_queue.estimate }}</dd></div>
           </dl>
         {% endif %}
-        {% if entry.state == "WAITING" %}
+        {% if current_queue.can_confirm %}
+          <form method="post" action="{% url 'queues:confirm' entry.pk %}{% querystring %}">
+            {% csrf_token %}
+            <input type="hidden" name="call_id" value="{{ entry.call_id }}">
+            <button class="button button-primary" type="submit">确认使用</button>
+          </form>
+        {% elif entry.state == "WAITING" %}
           <form method="post" action="{% url 'queues:cancel' entry.pk %}{% querystring %}">
             {% csrf_token %}
             <button class="button button-outline" type="submit">取消排队</button>
@@ -29,4 +54,5 @@
   {% else %}
     <p class="queue-note">当前没有有效排队。每个账号同时可排一台设备。</p>
   {% endif %}
+  <p><a href="{% url 'queues:notifications' %}">站内通知</a></p>
 </section>
