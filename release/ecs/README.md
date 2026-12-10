@@ -36,8 +36,8 @@ printf '%s\n' "$release_sha" > "$release_dir/REVISION"
 ```sql
 CREATE DATABASE campus_laundry CHARACTER SET utf8mb4;
 CREATE USER 'campus_laundry'@'localhost' IDENTIFIED BY '<测试库随机密码>';
-GRANT SELECT, INSERT, UPDATE, DELETE ON campus_laundry.* TO 'campus_laundry'@'localhost';
-GRANT CREATE, ALTER, DROP, INDEX, REFERENCES ON campus_laundry.* TO 'campus_laundry'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `campus\_laundry`.* TO 'campus_laundry'@'localhost';
+GRANT CREATE, ALTER, DROP, INDEX, REFERENCES ON `campus\_laundry`.* TO 'campus_laundry'@'localhost';
 ```
 
 ```bash
@@ -58,12 +58,12 @@ release_manage() {
 }
 release_manage migrate --noinput
 release_manage collectstatic --noinput
-release_manage check --deploy --fail-level WARNING
+release_manage check --deploy --fail-level WARNING --database default
 release_manage migrate --check
 ```
 
 ```sql
-REVOKE CREATE, ALTER, DROP, INDEX, REFERENCES ON campus_laundry.* FROM 'campus_laundry'@'localhost';
+REVOKE CREATE, ALTER, DROP, INDEX, REFERENCES ON `campus\_laundry`.* FROM 'campus_laundry'@'localhost';
 ```
 
 ## 初始化验收数据
