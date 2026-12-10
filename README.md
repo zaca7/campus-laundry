@@ -21,7 +21,7 @@ $env:DJANGO_DEBUG = '1'
 
 ## 排队定时推进
 
-应用迁移后，在使用相同 Django 配置和数据库的定时任务中每分钟运行 `python src/manage.py advance_queues`，处理叫号、过号、使用到期和检修保位到期。本地演示可在第二个终端手动运行同一命令。
+应用迁移后，在使用相同 Django 配置和数据库的定时任务中每分钟运行 `python src/manage.py advance_queues`，处理叫号、过号、使用到期、检修保位到期和停运清队。本地演示可在第二个终端手动运行同一命令。
 
 ## 项目目录
 

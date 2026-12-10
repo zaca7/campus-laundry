@@ -319,16 +319,22 @@ class QueueStateMachineTests(TestCase):
         with at(self.start.replace(hour=23, minute=59)):
             entry = self.join(self.student)
         next_day = self.start + timedelta(days=1)
-        for moment in (next_day.replace(hour=6), next_day.replace(hour=5, minute=51)):
-            with self.subTest(moment=moment), at(moment):
-                call_command("advance_queues")
-                entry.refresh_from_db()
-                self.assertEqual(entry.state, QueueState.WAITING)
-        with at(next_day.replace(hour=5, minute=50)):
+        with at(next_day.replace(hour=5, minute=51)):
+            call_command("advance_queues")
+            entry.refresh_from_db()
+            self.assertEqual(entry.state, QueueState.WAITING)
+        with at(next_day.replace(hour=6)):
+            call_command("advance_queues")
+            entry.refresh_from_db()
+            self.assertEqual(entry.state, QueueState.CANCELLED)
+        with at(next_day.replace(hour=22)):
+            entry = self.join(self.student)
+        following_day = next_day + timedelta(days=1)
+        with at(following_day.replace(hour=5, minute=50)):
             call_command("advance_queues")
         entry.refresh_from_db()
         self.assertEqual(entry.state, QueueState.CALLED)
-        self.assertEqual(entry.confirm_by, next_day.replace(hour=6))
+        self.assertEqual(entry.confirm_by, following_day.replace(hour=6))
 
     def test_confirm_requires_post_csrf_and_an_owned_current_call(self):
         with at(self.start):

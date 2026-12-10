@@ -5,7 +5,7 @@ from queues.services import advance_device_queue
 
 
 class Command(BaseCommand):
-    help = "推进设备叫号、过号、使用到期和检修保位到期。"
+    help = "推进设备叫号，处理过号、使用到期、检修保位到期和停运清队。"
 
     def handle(self, *args, **options):
         device_ids = list(

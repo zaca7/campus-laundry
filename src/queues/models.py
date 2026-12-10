@@ -29,6 +29,7 @@ class QueueAction(models.TextChoices):
     HOLD_EXPIRED = "hold-expired", "检修保位到期"
     FAULT_TERMINATE = "fault-terminate", "因故障终止使用"
     RELEASE = "release", "腾空结束使用"
+    ROOM_CLOSED = "room-closed", "停运清队"
 
 
 class QueueEntry(models.Model):
@@ -62,7 +63,7 @@ class QueueEntry(models.Model):
     held_until = models.DateTimeField(null=True)
     remaining_confirmation = models.DurationField(null=True)
     queued_at = models.DateTimeField(default=timezone.now)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -82,10 +83,25 @@ class QueueOperation(models.Model):
     action = models.CharField(max_length=16, choices=QueueAction)
     previous_state = models.CharField(max_length=16, choices=QueueState, blank=True)
     next_state = models.CharField(max_length=16, choices=QueueState)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
 
 
 class QueueNotification(models.Model):
     # 每次转换最多产生一条消息，收件人固定为该排队记录的学生。
     operation = models.OneToOneField(QueueOperation, on_delete=models.PROTECT)
     message = models.TextField()
+
+    @classmethod
+    def for_student(cls, student):
+        return cls.objects.filter(operation__entry__student=student)
+
+    @classmethod
+    def unread_count(cls, student):
+        return cls.for_student(student).filter(receipt__isnull=True).count()
+
+
+class QueueNotificationReceipt(models.Model):
+    notification = models.OneToOneField(
+        QueueNotification, on_delete=models.PROTECT, primary_key=True, related_name="receipt"
+    )
+    read_at = models.DateTimeField(auto_now_add=True)

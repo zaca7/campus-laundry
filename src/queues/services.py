@@ -4,7 +4,7 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -83,7 +83,7 @@ def join_queue(student, device_id):
             is_online=True,
         )
         now = timezone.now()
-        _expire_call(device, now)
+        _settle_waiting_queue(device, now)
         if QueueEntry.objects.filter(active_student_id=student.pk).exists():
             return "你已有一条有效排队记录，可在「我的排队」查看。"
 
@@ -94,9 +94,12 @@ def join_queue(student, device_id):
 
         tail = _tail_time(queued)
         queued_at = _after_tail(now, tail) if tail is not None else now
-        entry = QueueEntry.objects.create(student=student, device=device, queued_at=queued_at)
+        entry = QueueEntry.objects.create(
+            student=student, device=device, queued_at=queued_at, created_at=now
+        )
         QueueOperation.objects.create(
-            entry=entry, actor=student, action=QueueAction.JOIN, next_state=QueueState.WAITING
+            entry=entry, actor=student, action=QueueAction.JOIN,
+            next_state=QueueState.WAITING, created_at=now,
         )
         return None
 
@@ -109,7 +112,11 @@ def cancel_queue(student, entry_id):
         entry = _lock_student_entry(student, entry_id)
         if entry.state != QueueState.WAITING:
             return False
-        _expire_call(entry.device, timezone.now())
+        now = timezone.now()
+        _settle_waiting_queue(entry.device, now)
+        entry.refresh_from_db(fields=["state"])
+        if entry.state != QueueState.WAITING:
+            return False
         _transition(entry, QueueAction.CANCEL, QueueState.CANCELLED, actor=student)
         return True
 
@@ -156,7 +163,7 @@ def _lock_student_entry(student, entry_id):
     return entry
 
 
-def _transition(entry, action, state, *, actor=None, **fields):
+def _transition(entry, action, state, *, actor=None, occurred_at=None, **fields):
     previous_state = entry.state
     entry.state = state
     deadlines = dict.fromkeys(
@@ -167,14 +174,16 @@ def _transition(entry, action, state, *, actor=None, **fields):
         setattr(entry, field, value)
     entry.save(update_fields=["state", "updated_at", *deadlines])
     return QueueOperation.objects.create(
-        entry=entry, actor=actor, action=action, previous_state=previous_state, next_state=state
+        entry=entry, actor=actor, action=action, previous_state=previous_state, next_state=state,
+        created_at=occurred_at if occurred_at is not None else timezone.now(),
     )
 
 
 def _notify(device, operation, text):
     location = f"{device.room.building.name} · {device.room.name}"
-    QueueNotification.objects.create(
-        operation=operation, message=f"{device.asset_tag} · {device.name}（{location}）。{text}"
+    QueueNotification.objects.get_or_create(
+        operation=operation,
+        defaults={"message": f"{device.asset_tag} · {device.name}（{location}）。{text}"},
     )
 
 
@@ -184,6 +193,37 @@ def _tail_time(entries):
 
 def _after_tail(now, tail):
     return max(now, tail + timedelta(microseconds=1))
+
+
+def _settle_waiting_queue(device, now):
+    _clear_closed_queue(device, now)
+    _expire_call(device, now)
+
+
+def _clear_closed_queue(device, now):
+    closes_at = device.room.closes_at
+    if closes_at is None:
+        return
+    local_now = timezone.localtime(now)
+    closed_at = datetime.combine(local_now.date(), closes_at, tzinfo=local_now.tzinfo)
+    if local_now < closed_at:
+        closed_at -= timedelta(days=1)
+
+    # 从检修恢复到候排的时刻决定是否跨过关门，原排位照常保留。
+    resumed_after_close = QueueOperation.objects.filter(
+        entry_id=OuterRef("pk"), action=QueueAction.RESUME, created_at__gte=closed_at
+    )
+    entries = device.queue_entries.filter(
+        state__in=QueueEntry.QUEUED_STATES, created_at__lt=closed_at
+    ).filter(~Exists(resumed_after_close))
+    for entry in entries:
+        operation = _transition(
+            entry, QueueAction.ROOM_CLOSED, QueueState.CANCELLED, occurred_at=now
+        )
+        _notify(
+            device, operation,
+            f"洗衣房已于 {closed_at:%Y-%m-%d %H:%M} 停止运营，本次排队已取消。请在开放时段重新排队。",
+        )
 
 
 def _expire_call(device, now):
@@ -203,7 +243,7 @@ def _expire_holds(device, now):
     held = device.queue_entries.filter(state=QueueState.HELD, held_until__lte=now)
     for entry in held:
         operation = _transition(entry, QueueAction.HOLD_EXPIRED, QueueState.CANCELLED)
-        _notify(device, operation, "检修保位已到期，排队记录已取消。")
+        _notify(device, operation, "检修保位已到期，排队记录已取消。需要用机时，请重新排队。")
 
 
 @transaction.atomic
@@ -215,7 +255,7 @@ def advance_device_queue(device_id):
 def advance_locked_queue(device, now):
     """在设备行锁内处理到期记录，并在满足条件时叫号。"""
     _expire_holds(device, now)
-    _expire_call(device, now)
+    _settle_waiting_queue(device, now)
 
     reservation = device.queue_entries.filter(state__in=QueueEntry.RESERVED_STATES).first()
     if reservation is not None:
@@ -250,7 +290,7 @@ def advance_locked_queue(device, now):
 
 
 def suspend_call_for_offline(device, actor, now):
-    _expire_call(device, now)
+    _settle_waiting_queue(device, now)
     entry = device.queue_entries.filter(state=QueueState.CALLED).first()
     if entry is not None:
         remaining = entry.confirm_by - now if entry.confirm_by is not None else None
@@ -261,7 +301,7 @@ def suspend_call_for_offline(device, actor, now):
 
 
 def hold_queue_for_maintenance(device, actor, now):
-    _expire_call(device, now)
+    _settle_waiting_queue(device, now)
     _expire_holds(device, now)
     held_until = now + timedelta(seconds=device.maintenance_seconds)
     entries = device.queue_entries.filter(state__in=(*QueueEntry.QUEUED_STATES, QueueState.IN_USE))
@@ -270,7 +310,7 @@ def hold_queue_for_maintenance(device, actor, now):
             operation = _transition(
                 entry, QueueAction.FAULT_TERMINATE, QueueState.FAULT_TERMINATED, actor=actor
             )
-            _notify(device, operation, "设备开始检修，本次使用因故障终止。")
+            _notify(device, operation, "设备开始检修，本次使用因故障终止。如需继续使用，请选择其他设备重新排队。")
         else:
             remaining = entry.remaining_confirmation
             if entry.confirm_by is not None:
@@ -279,14 +319,18 @@ def hold_queue_for_maintenance(device, actor, now):
                 entry, QueueAction.HOLD, QueueState.HELD, actor=actor,
                 held_until=held_until, remaining_confirmation=remaining,
             )
-            _notify(device, operation, "设备开始检修，你的排队位置已保留。")
+            local_deadline = timezone.localtime(held_until)
+            _notify(
+                device, operation,
+                f"设备开始检修，排队位置保留至 {local_deadline:%Y-%m-%d %H:%M:%S}。请留意恢复后的叫号。",
+            )
 
 
 def restore_held_queue(device, actor, now):
     _expire_holds(device, now)
     for entry in device.queue_entries.filter(state=QueueState.HELD):
         _transition(
-            entry, QueueAction.RESUME, QueueState.WAITING, actor=actor,
+            entry, QueueAction.RESUME, QueueState.WAITING, actor=actor, occurred_at=now,
             remaining_confirmation=entry.remaining_confirmation,
         )
 

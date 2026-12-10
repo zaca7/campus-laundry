@@ -54,5 +54,5 @@
   {% else %}
     <p class="queue-note">当前没有有效排队。每个账号同时可排一台设备。</p>
   {% endif %}
-  <p><a href="{% url 'queues:notifications' %}">站内通知</a></p>
+  <p><a href="{% url 'queues:notifications' %}">站内通知{% if unread_notifications %}（{{ unread_notifications }} 条未读）{% endif %}</a></p>
 </section>

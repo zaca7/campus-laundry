@@ -12,7 +12,12 @@
 {% block content %}
   <div class="workspace">
     <h1>{{ role.label }}工作台</h1>
-    <p class="workspace-navigation"><a href="{% url 'inventory:device_list' %}">查看洗衣设备</a></p>
+    <nav class="workspace-navigation" aria-label="工作台">
+      <a href="{% url 'inventory:device_list' %}">查看洗衣设备</a>
+      {% if role == "student" %}
+        · <a href="{% url 'queues:notifications' %}">站内通知{% if unread_notifications %}（{{ unread_notifications }} 条未读）{% endif %}</a>
+      {% endif %}
+    </nav>
     <div class="account-panel">
       <h2>账户信息</h2>
       <dl class="account-details">

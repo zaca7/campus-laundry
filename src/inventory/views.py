@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from accounts.roles import Role, get_role
-from queues.models import QueueEntry, QueueOperation, QueueState
+from queues.models import QueueEntry, QueueNotification, QueueOperation, QueueState
 from queues.services import estimated_wait, join_block_reason, operating_window, people_ahead
 
 from .forms import DeviceFilterForm, QueueTimingForm
@@ -59,7 +59,9 @@ def device_list(request):
     )
     local_now = timezone.localtime()
     current_queue = None
+    unread_notifications = 0
     if role == Role.STUDENT:
+        unread_notifications = QueueNotification.unread_count(request.user)
         devices = devices.filter(is_online=True)
         entry = QueueEntry.objects.select_related("device__room__building__campus").filter(
             active_student_id=request.user.pk
@@ -97,7 +99,10 @@ def device_list(request):
     return render(
         request,
         "inventory/device_list.html",
-        {"form": form, "role": role, "rows": rows, "current_queue": current_queue},
+        {
+            "form": form, "role": role, "rows": rows, "current_queue": current_queue,
+            "unread_notifications": unread_notifications,
+        },
     )
 
 
