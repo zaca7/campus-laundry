@@ -135,7 +135,7 @@ class QueueTests(TestCase):
 
         self.client.force_login(self.other)
         response = self.client.post(join_url(self.first), follow=True)
-        self.assertContains(response, "队列已满")
+        self.assertContains(response, "队列已满，预计等待约 7 小时 30 分钟")
         self.assertContains(response, "15 / 15 人")
         self.assertEqual(self.first.queue_entries.count(), 15)
         self.assertFalse(QueueEntry.objects.filter(student=self.other).exists())
