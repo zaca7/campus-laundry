@@ -1,5 +1,7 @@
+from secrets import token_urlsafe
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.forms.models import model_to_dict
@@ -180,6 +182,30 @@ class DeviceViewTests(TestCase):
             (model_to_dict(self.device_b), self.device_b.updated_at), other_device_before
         )
         self.assertFalse(DeviceOperation.objects.filter(device=self.device_b).exists())
+
+    def test_device_operation_records_only_required_audit_fields(self):
+        # S-08 / SEC-REQ-08 / SEC-REQ-11
+        password = token_urlsafe(24)
+        self.manager_a.set_password(password)
+        self.manager_a.save(update_fields=["password"])
+        self.client.force_login(self.manager_a)
+        session_key = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+
+        response = self.client.post(
+            self.operation_url(self.device_a, DeviceAction.REPORT_FAULT)
+        )
+
+        self.assertEqual(response.status_code, 302)
+        audit = DeviceOperation.objects.values().get(device=self.device_a)
+        self.assertEqual(
+            audit.keys(),
+            {
+                "id", "device_id", "actor_id", "action", "previous_state",
+                "next_state", "was_online", "is_online", "created_at",
+            },
+        )
+        self.assertIsNotNone(audit["created_at"])
+        self.assertFalse(any(secret in str(audit) for secret in (password, session_key)))
 
     def test_offline_online_and_verification_require_the_expected_state(self):
         # F-28

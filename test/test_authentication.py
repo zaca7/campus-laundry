@@ -1,12 +1,28 @@
+import os
 import secrets
+from pathlib import Path
+from runpy import run_path
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.contrib.auth.models import Group
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from accounts.roles import Role
+
+
+class SecretKeySettingsTests(SimpleTestCase):
+    def test_secret_key_is_read_from_the_environment(self):
+        # S-08 / SEC-REQ-08
+        expected = secrets.token_urlsafe(48)
+        settings_path = Path(settings.BASE_DIR) / "config" / "settings.py"
+
+        with patch.dict(os.environ, {"DJANGO_SECRET_KEY": expected}):
+            loaded_settings = run_path(str(settings_path))
+
+        self.assertTrue(loaded_settings["SECRET_KEY"] == expected)
 
 
 class AuthenticationTests(TestCase):
@@ -36,6 +52,14 @@ class AuthenticationTests(TestCase):
             },
             follow=True,
         )
+
+    def test_test_account_password_is_stored_as_a_hash(self):
+        # S-08 / SEC-REQ-08
+        user = self.users[Role.STUDENT]
+        user.refresh_from_db(fields=["password"])
+
+        self.assertTrue(user.check_password(self.password))
+        self.assertFalse(self.password in user.password)
 
     def test_each_role_signs_in_and_opens_its_dashboard(self):
         # F-01
