@@ -1,0 +1,16 @@
+[Unit]
+Description=Advance Campus Laundry queues and deadlines
+After=mysql.service
+
+[Service]
+Type=oneshot
+User=campus-laundry
+Group=www-data
+WorkingDirectory=/srv/campus-laundry/current
+EnvironmentFile=/etc/campus-laundry/django.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/campus-laundry/current/.venv/bin/python src/manage.py advance_queues
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

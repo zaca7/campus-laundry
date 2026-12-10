@@ -1,0 +1,21 @@
+server {
+    listen 8443 ssl;
+    server_name campus-laundry.example.com;
+
+    ssl_certificate /etc/campus-laundry/tls/fullchain.pem;
+    ssl_certificate_key /etc/campus-laundry/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    access_log /var/log/nginx/campus-laundry.access.log;
+    error_log /var/log/nginx/campus-laundry.error.log;
+
+    location /static/ {
+        alias /srv/campus-laundry/current/staticfiles/;
+    }
+
+    location / {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_pass http://unix:/run/campus-laundry/gunicorn.sock;
+    }
+}

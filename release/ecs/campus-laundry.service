@@ -1,0 +1,21 @@
+[Unit]
+Description=Campus Laundry WSGI
+After=mysql.service
+
+[Service]
+User=campus-laundry
+Group=www-data
+WorkingDirectory=/srv/campus-laundry/current/src
+EnvironmentFile=/etc/campus-laundry/django.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+RuntimeDirectory=campus-laundry
+RuntimeDirectoryMode=0750
+ExecStart=/srv/campus-laundry/current/.venv/bin/gunicorn --bind unix:/run/campus-laundry/gunicorn.sock --workers 2 --umask 0o007 --access-logfile - config.wsgi:application
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
