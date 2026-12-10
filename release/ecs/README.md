@@ -1,6 +1,6 @@
 # 华为云 ECS 测试版部署
 
-部署使用 Python 3.12、Django 5.2 和 MySQL 8.0。Nginx 在独立端口终止 HTTPS，通过 Unix socket 转发给 Gunicorn。systemd 定时器每分钟推进叫号、到期和停运清队。原 80 端口的课程站点使用自己的 Nginx 配置。
+部署使用 Python 3.12、Django 5.2 和 MySQL 8.0。Nginx 在标准 HTTPS 端口 443 终止 TLS，通过 Unix socket 转发给 Gunicorn。systemd 定时器每分钟推进叫号、到期和停运清队。80 端口由课程站点的独立 Nginx 配置提供服务。
 
 ## 准备候选版本
 
@@ -83,7 +83,7 @@ systemd-run --wait --pipe --collect --uid=campus-laundry --gid=www-data \
 
 ## 启动服务
 
-将入口证书与私钥放入 `/etc/campus-laundry/tls`，根据实际端口和域名修改独立的 Nginx 站点配置。若使用测试 CA，先在验收端信任它的公开证书。安全组放行验收使用的 HTTPS 端口。
+将入口证书与私钥放入 `/etc/campus-laundry/tls`，根据实际域名或 IP 填写独立的 Nginx 站点配置。该 ECS 已放行入方向 TCP 443。若使用测试 CA，先在验收端信任它的公开证书。
 
 ```bash
 install -m 0644 "$release_dir"/release/ecs/campus-laundry*.service /etc/systemd/system/
@@ -97,7 +97,7 @@ systemctl restart campus-laundry.service
 systemctl enable --now campus-laundry-advance.timer
 systemctl start campus-laundry-advance.service
 
-# 把 nginx.conf.example 复制到 sites-available 后填写实际 server_name 和端口
+# 把 nginx.conf.example 复制到 sites-available 后填写实际 server_name
 ln -sfnT /etc/nginx/sites-available/campus-laundry /etc/nginx/sites-enabled/campus-laundry
 nginx -t
 systemctl reload nginx
