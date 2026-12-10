@@ -120,6 +120,26 @@ class QueueTests(TestCase):
                 self.assertGreater(entry.queued_at, earlier.queued_at)
                 self.client.post(cancel_url(entry))
 
+    def test_default_capacity_accepts_fifteenth_student_and_rejects_sixteenth(self):
+        # F-19 / FR-11 / SEC-REQ-13
+        self.assertEqual(self.first.queue_limit, 15)
+        awaiting_students = [account(f"waiting-{number}") for number in range(14)]
+        QueueEntry.objects.bulk_create(
+            [QueueEntry(student=student, device=self.first) for student in awaiting_students]
+        )
+
+        response = self.client.post(join_url(self.first), follow=True)
+        self.assertContains(response, "已加入排队")
+        self.assertContains(response, "第 15 位")
+        self.assertEqual(self.first.queue_entries.count(), 15)
+
+        self.client.force_login(self.other)
+        response = self.client.post(join_url(self.first), follow=True)
+        self.assertContains(response, "队列已满，预计等待约 7 小时 30 分钟")
+        self.assertContains(response, "15 / 15 人")
+        self.assertEqual(self.first.queue_entries.count(), 15)
+        self.assertFalse(QueueEntry.objects.filter(student=self.other).exists())
+
     def test_capacity_and_rank_count_called_and_waiting_but_exclude_in_use(self):
         # F-19, F-20
         used = account("running")

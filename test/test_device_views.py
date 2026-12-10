@@ -1,7 +1,10 @@
+from secrets import token_urlsafe
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.db import connection
 from django.forms.models import model_to_dict
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -75,6 +78,32 @@ class DeviceViewTests(TestCase):
 
         mismatch = self.client.get(url, {"building": self.building_a.pk, "room": self.room_b.pk})
         self.assertContains(mismatch, "请选择该楼栋内的洗衣房", status_code=400)
+
+    def test_device_filters_bind_location_values_as_query_parameters(self):
+        # S-05 / SEC-REQ-05
+        self.client.force_login(self.student)
+        url = reverse("inventory:device_list")
+        device_table = connection.ops.quote_name(Device._meta.db_table)
+        statements = []
+
+        def capture_device_queries(execute, sql, params, many, context):
+            if sql.startswith("SELECT") and device_table in sql:
+                statements.append((sql, params or ()))
+            return execute(sql, params, many, context)
+
+        for field, location in (("building", self.building_a), ("room", self.room_a)):
+            with self.subTest(field=field):
+                statements.clear()
+                parameter = location._meta.pk.get_db_prep_value(location.pk, connection)
+                with connection.execute_wrapper(capture_device_queries):
+                    response = self.client.get(url, {field: location.pk})
+
+                self.assertContains(response, self.device_a.name)
+                self.assertNotContains(response, self.device_b.name)
+                self.assertTrue(any(parameter in params for _, params in statements))
+                for sql, _ in statements:
+                    self.assertNotIn(str(location.pk), sql)
+                    self.assertNotIn(location.pk.hex, sql)
 
     def test_invalid_filter_values_do_not_return_devices_or_change_data(self):
         # S-05 / SEC-REQ-05
@@ -180,6 +209,30 @@ class DeviceViewTests(TestCase):
             (model_to_dict(self.device_b), self.device_b.updated_at), other_device_before
         )
         self.assertFalse(DeviceOperation.objects.filter(device=self.device_b).exists())
+
+    def test_device_operation_records_only_required_audit_fields(self):
+        # S-08 / SEC-REQ-08 / SEC-REQ-11
+        password = token_urlsafe(24)
+        self.manager_a.set_password(password)
+        self.manager_a.save(update_fields=["password"])
+        self.client.force_login(self.manager_a)
+        session_key = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+
+        response = self.client.post(
+            self.operation_url(self.device_a, DeviceAction.REPORT_FAULT)
+        )
+
+        self.assertEqual(response.status_code, 302)
+        audit = DeviceOperation.objects.values().get(device=self.device_a)
+        self.assertEqual(
+            audit.keys(),
+            {
+                "id", "device_id", "actor_id", "action", "previous_state",
+                "next_state", "was_online", "is_online", "created_at",
+            },
+        )
+        self.assertIsNotNone(audit["created_at"])
+        self.assertFalse(any(secret in str(audit) for secret in (password, session_key)))
 
     def test_offline_online_and_verification_require_the_expected_state(self):
         # F-28
