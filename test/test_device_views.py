@@ -228,9 +228,12 @@ class DeviceViewTests(TestCase):
             audit.keys(),
             {
                 "id", "device_id", "actor_id", "action", "previous_state",
-                "next_state", "was_online", "is_online", "created_at",
+                "next_state", "was_online", "is_online", "previous_timing",
+                "next_timing", "created_at",
             },
         )
+        self.assertIsNone(audit["previous_timing"])
+        self.assertIsNone(audit["next_timing"])
         self.assertIsNotNone(audit["created_at"])
         self.assertFalse(any(secret in str(audit) for secret in (password, session_key)))
 

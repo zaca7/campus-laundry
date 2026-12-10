@@ -1,15 +1,29 @@
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from accounts.roles import Role, get_role
+from queues.models import QueueEntry, QueueState
+from queues.services import (
+    advance_locked_queue,
+    clear_closed_queue,
+    hold_queue_for_maintenance,
+    operating_window,
+    release_occupancy,
+    restore_held_queue,
+    suspend_call_for_offline,
+)
 
+from .forms import QueueTimingForm, RoomHoursForm
 from .models import (
     BuildingManagerAssignment,
     Device,
     DeviceAction,
     DeviceOperation,
     DeviceState,
+    LaundryRoom,
+    RoomHoursChange,
 )
 
 
@@ -25,52 +39,161 @@ def available_device_actions(device, role):
         return (DeviceAction.RESTORE, DeviceAction.TAKE_OFFLINE)
     if device.state == DeviceState.UNKNOWN:
         return (DeviceAction.VERIFY, DeviceAction.REPORT_FAULT, DeviceAction.TAKE_OFFLINE)
+    if device.state == DeviceState.AWAITING_PICKUP:
+        return (DeviceAction.CONFIRM_EMPTY, DeviceAction.REPORT_FAULT, DeviceAction.TAKE_OFFLINE)
     return (DeviceAction.REPORT_FAULT, DeviceAction.TAKE_OFFLINE)
+
+
+def managed_device(user, role, device_id, *, lock=False):
+    if role == Role.STUDENT:
+        raise PermissionDenied
+
+    devices = Device.objects.all()
+    assignments = BuildingManagerAssignment.objects.all()
+    if lock:
+        devices = devices.select_for_update()
+        assignments = assignments.select_for_update()
+    else:
+        devices = devices.select_related("room")
+    if role == Role.LOGISTICS:
+        return get_object_or_404(devices, pk=device_id)
+
+    device = devices.filter(pk=device_id).first()
+    if device is None or not assignments.filter(building_id=device.room.building_id, user=user).exists():
+        raise PermissionDenied
+    return device
 
 
 @transaction.atomic
 def operate_device(user, device_id, action):
     role = get_role(user)
-    if role == Role.STUDENT or (
-        role == Role.LOGISTICS
-        and action not in (DeviceAction.TAKE_OFFLINE, DeviceAction.BRING_ONLINE)
-    ):
+    if role == Role.LOGISTICS and action not in (DeviceAction.TAKE_OFFLINE, DeviceAction.BRING_ONLINE):
         raise PermissionDenied
 
-    devices = Device.objects.select_related("room").select_for_update()
-    if role == Role.BUILDING_MANAGER:
-        device = devices.filter(pk=device_id).first()
-        if device is None:
-            raise PermissionDenied
-        assignments = BuildingManagerAssignment.objects.select_for_update()
-        if not assignments.filter(building_id=device.room.building_id, user=user).exists():
-            raise PermissionDenied
-    else:
-        device = get_object_or_404(devices, pk=device_id)
-
+    device = managed_device(user, role, device_id, lock=True)
     if action not in available_device_actions(device, role):
         return False
 
-    previous_state = device.state
-    was_online = device.is_online
+    now = timezone.now()
     if action == DeviceAction.TAKE_OFFLINE:
-        device.is_online = False
+        suspend_call_for_offline(device, user, now)
+        device.change_status(action, user, state=device.state, is_online=False)
     elif action == DeviceAction.BRING_ONLINE:
-        device.is_online = True
-        device.state = DeviceState.UNKNOWN
+        device.change_status(action, user, state=DeviceState.UNKNOWN, is_online=True)
     elif action == DeviceAction.REPORT_FAULT:
-        device.state = DeviceState.MAINTENANCE
+        hold_queue_for_maintenance(device, user, now)
+        device.change_status(action, user, state=DeviceState.MAINTENANCE)
     else:
-        device.state = DeviceState.IDLE
-
-    device.save(update_fields=["is_online", "state", "updated_at"])
-    DeviceOperation.objects.create(
-        device=device,
-        actor=user,
-        action=action,
-        previous_state=previous_state,
-        next_state=device.state,
-        was_online=was_online,
-        is_online=device.is_online,
-    )
+        if action == DeviceAction.VERIFY and device.queue_entries.filter(
+            state=QueueState.IN_USE, use_until__gt=now
+        ).exists():
+            return False
+        if action in (DeviceAction.CONFIRM_EMPTY, DeviceAction.VERIFY):
+            release_occupancy(device, user)
+        if action in (DeviceAction.RESTORE, DeviceAction.VERIFY):
+            restore_held_queue(device, user, now)
+        device.change_status(action, user, state=DeviceState.IDLE)
+        advance_locked_queue(device, now)
     return True
+
+
+@transaction.atomic
+def update_queue_timing(user, device_id, data):
+    role = get_role(user)
+    if role != Role.BUILDING_MANAGER:
+        raise PermissionDenied
+    device = managed_device(user, role, device_id, lock=True)
+    fields = QueueTimingForm.Meta.fields
+    previous_timing = {field: getattr(device, field) for field in fields}
+    form = QueueTimingForm(data, instance=device)
+    if form.is_valid() and form.has_changed():
+        device.save(update_fields=[*fields, "updated_at"])
+        DeviceOperation.objects.create(
+            device=device,
+            actor=user,
+            action=DeviceAction.QUEUE_TIMING,
+            previous_state=device.state,
+            next_state=device.state,
+            was_online=device.is_online,
+            is_online=device.is_online,
+            previous_timing=previous_timing,
+            next_timing={field: form.cleaned_data[field] for field in fields},
+        )
+    return form
+
+
+def managed_rooms(user, role):
+    if role not in (Role.LOGISTICS, Role.BUILDING_MANAGER):
+        raise PermissionDenied
+
+    rooms = LaundryRoom.objects.select_related("building__campus").order_by(
+        "building__campus__code", "building__code", "code"
+    )
+    if role == Role.BUILDING_MANAGER:
+        rooms = rooms.filter(building__manager_assignments__user=user)
+    return rooms
+
+
+def managed_room(user, role, room_id, *, lock=False):
+    rooms = managed_rooms(user, role)
+    if lock:
+        rooms = rooms.select_for_update(of=("self",))
+    if role == Role.LOGISTICS:
+        return get_object_or_404(rooms, pk=room_id)
+    room = rooms.filter(pk=room_id).first()
+    if room is None:
+        raise PermissionDenied
+    return room
+
+
+@transaction.atomic
+def update_room_hours(user, room_id, data):
+    role = get_role(user)
+    room = managed_room(user, role, room_id, lock=True)
+    form = RoomHoursForm(data, room=room)
+    if not form.is_valid():
+        return room, form
+    previous_hours = (room.opens_at, room.closes_at)
+    hours = (form.cleaned_data["opens_at"], form.cleaned_data["closes_at"])
+    if hours == previous_hours:
+        return room, form
+
+    # 时段写入须等本房的设备行锁到齐。排队服务加锁设备后读取所属洗衣房。
+    devices = list(room.devices.select_for_update().order_by("pk"))
+    if role == Role.BUILDING_MANAGER and not BuildingManagerAssignment.objects.select_for_update().filter(
+        building_id=room.building_id, user=user,
+    ).exists():
+        raise PermissionDenied
+
+    now = timezone.now()
+    local_now = timezone.localtime(now)
+    was_open, _ = operating_window(room, local_now)
+    for device in devices:
+        clear_closed_queue(device, now)
+
+    room.opens_at, room.closes_at = hours
+    room.hours_changed_at = now
+    room.save(update_fields=["opens_at", "closes_at", "hours_changed_at", "updated_at"])
+
+    is_open, closes_at = operating_window(room, local_now)
+    if was_open and not is_open:
+        for device in devices:
+            clear_closed_queue(device, now, closing_now=True)
+    elif closes_at is not None:
+        # 已发出的叫号也须在当前时段内确认。
+        QueueEntry.objects.filter(
+            device_id__in=[device.pk for device in devices],
+            state=QueueState.CALLED,
+            confirm_by__gt=closes_at,
+        ).update(confirm_by=closes_at, updated_at=now)
+
+    RoomHoursChange.objects.create(
+        room=room,
+        actor=user,
+        previous_opens_at=previous_hours[0],
+        previous_closes_at=previous_hours[1],
+        opens_at=room.opens_at,
+        closes_at=room.closes_at,
+        changed_at=now,
+    )
+    return room, form

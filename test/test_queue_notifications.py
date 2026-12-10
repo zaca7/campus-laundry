@@ -1,0 +1,195 @@
+from datetime import datetime, time, timedelta
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from django.core.management import call_command
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from accounts.roles import Role
+from inventory.models import BuildingManagerAssignment, DeviceAction, DeviceState
+from inventory.services import operate_device
+from queues.models import QueueAction, QueueEntry, QueueNotification, QueueNotificationReceipt, QueueState
+from queues.services import advance_device_queue, confirm_queue, join_queue
+
+from .test_queue import account, equipment
+from .test_queue_state_machine import at
+
+
+class QueueNotificationTests(TestCase):
+    start = datetime(2026, 12, 10, 9, tzinfo=ZoneInfo("Asia/Shanghai"))
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.device, cls.other_device = equipment()
+        cls.student = account("recipient")
+        cls.other = account("different-recipient")
+        cls.manager = account("manager", Role.BUILDING_MANAGER)
+        BuildingManagerAssignment.objects.create(user=cls.manager, building=cls.device.room.building)
+
+    def join(self, student, device=None):
+        device = device or self.device
+        self.assertIsNone(join_queue(student, device.pk))
+        return QueueEntry.objects.get(active_student_id=student.pk)
+
+    def configure_closing(self):
+        room = self.device.room
+        room.opens_at, room.closes_at = time(6), time(23)
+        room.save(update_fields=["opens_at", "closes_at"])
+
+    def test_student_reads_only_own_notice_and_unread_count_tracks_receipts(self):
+        # F-25, SEC-REQ-07, SEC-REQ-12
+        with at(self.start):
+            self.join(self.student)
+            self.join(self.other)
+            call_command("advance_queues")
+        with at(self.start + timedelta(minutes=1)):
+            self.assertTrue(operate_device(self.manager, self.device.pk, DeviceAction.REPORT_FAULT))
+
+        notices = QueueNotification.for_student(self.student)
+        call = notices.get(operation__action=QueueAction.CALL)
+        hold = notices.get(operation__action=QueueAction.HOLD)
+        read_call = reverse("queues:read_notification", args=[call.pk])
+        read_hold = reverse("queues:read_notification", args=[hold.pk])
+        notifications_url = reverse("queues:notifications")
+        self.assertEqual(self.client.get(notifications_url).status_code, 302)
+        self.client.force_login(self.other)
+        other_page = self.client.get(notifications_url)
+        self.assertContains(other_page, "未读 1 条")
+        self.assertNotContains(other_page, "已轮到你")
+        self.assertNotContains(other_page, read_call)
+        self.assertEqual(self.client.post(read_call).status_code, 404)
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.get(notifications_url).status_code, 403)
+        self.assertEqual(self.client.post(read_call).status_code, 403)
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.student)
+        page = client.get(notifications_url)
+        self.assertEqual([notice.pk for notice in page.context["page"]], [hold.pk, call.pk])
+        self.assertContains(page, "未读 2 条")
+        self.assertContains(page, "宿舍甲栋 · 一楼洗衣房")
+        self.assertContains(page, "09:10:00")
+        self.assertContains(page, "排队位置保留至 2026-12-10 15:01:00")
+        self.assertContains(client.get(reverse("accounts:student")), "站内通知（2 条未读）")
+        self.assertContains(client.get(reverse("inventory:device_list")), "站内通知（2 条未读）")
+        self.assertEqual(client.get(read_call).status_code, 405)
+        self.assertEqual(client.post(read_call).status_code, 403)
+        self.assertFalse(QueueNotificationReceipt.objects.exists())
+
+        payload = {"csrfmiddlewaretoken": client.cookies["csrftoken"].value, "page": 1}
+        content_before = list(notices.order_by("pk").values("operation_id", "message"))
+        with at(self.start + timedelta(minutes=2)):
+            response = client.post(read_call, payload, follow=True)
+        self.assertContains(response, "未读 1 条")
+        self.assertNotContains(response, read_call)
+        self.assertContains(response, "已轮到你")
+        receipt = QueueNotificationReceipt.objects.get(notification=call)
+        self.assertEqual(receipt.read_at, self.start + timedelta(minutes=2))
+        with at(self.start + timedelta(minutes=3)):
+            self.assertContains(client.post(read_call, payload, follow=True), "未读 1 条")
+            self.assertContains(client.post(read_hold, payload, follow=True), "未读 0 条")
+        receipt.refresh_from_db()
+        self.assertEqual(receipt.read_at, self.start + timedelta(minutes=2))
+        self.assertEqual(list(notices.order_by("pk").values("operation_id", "message")), content_before)
+        self.assertEqual(QueueNotification.unread_count(self.other), 1)
+
+    def test_closing_notifies_each_waiting_or_called_recipient_once(self):
+        # F-22, F-23
+        self.configure_closing()
+        occupant = account("occupant")
+        other_waiter = account("other-device-waiter")
+        with at(self.start.replace(hour=22, minute=50)):
+            called = self.join(self.student)
+            waiting = self.join(self.other)
+            using = self.join(occupant, self.other_device)
+            waiting_on_other_device = self.join(other_waiter, self.other_device)
+            call_command("advance_queues")
+            using.refresh_from_db()
+            self.assertTrue(confirm_queue(occupant, using.pk, using.call_id))
+            called.refresh_from_db()
+            self.assertEqual(called.state, QueueState.CALLED)
+
+        with at(self.start.replace(hour=23)):
+            call_command("advance_queues")
+            call_command("advance_queues")
+        closing_notices = QueueNotification.objects.filter(operation__action=QueueAction.ROOM_CLOSED)
+        cancelled = (called, waiting, waiting_on_other_device)
+        self.assertCountEqual(closing_notices.values_list("operation__entry_id", flat=True), [
+            entry.pk for entry in cancelled
+        ])
+        for entry in cancelled:
+            with self.subTest(entry=entry.pk):
+                entry.refresh_from_db()
+                self.assertEqual(entry.state, QueueState.CANCELLED)
+                self.assertIsNone(entry.active_student_id)
+                self.assertIsNone(entry.call_id)
+                notice = closing_notices.get(operation__entry=entry)
+                self.assertIn("一楼洗衣房", notice.message)
+                self.assertIn(entry.device.asset_tag, notice.message)
+                self.assertIn("2026-12-10 23:00", notice.message)
+                self.assertIn("请在开放时段重新排队", notice.message)
+        using.refresh_from_db()
+        self.other_device.refresh_from_db()
+        self.assertEqual(using.state, QueueState.IN_USE)
+        self.assertEqual(self.other_device.state, DeviceState.IN_USE)
+        self.assertFalse(
+            QueueNotification.for_student(occupant).filter(operation__action=QueueAction.ROOM_CLOSED).exists()
+        )
+
+    def test_join_after_missed_close_clears_previous_queue_before_allocating(self):
+        self.configure_closing()
+        with at(self.start.replace(hour=22, minute=51)):
+            old = self.join(self.student)
+        reopened = (self.start + timedelta(days=1)).replace(hour=6)
+        with at(reopened):
+            new = self.join(self.student)
+            call_command("advance_queues")
+        old.refresh_from_db()
+        new.refresh_from_db()
+        self.assertEqual(old.state, QueueState.CANCELLED)
+        self.assertEqual(new.state, QueueState.CALLED)
+        self.assertTrue(QueueNotification.objects.filter(
+            operation__entry=old, operation__action=QueueAction.ROOM_CLOSED,
+        ).exists())
+
+    def test_maintenance_hold_spanning_close_resumes_at_original_rank(self):
+        self.configure_closing()
+        with at(self.start.replace(hour=22, minute=50)):
+            first = self.join(self.student)
+            second = self.join(self.other)
+            call_command("advance_queues")
+        with at(self.start.replace(hour=22, minute=54)):
+            self.assertTrue(operate_device(self.manager, self.device.pk, DeviceAction.REPORT_FAULT))
+        with at(self.start.replace(hour=23, minute=5)):
+            call_command("advance_queues")
+            first.refresh_from_db()
+            self.assertEqual(first.state, QueueState.HELD)
+            self.assertTrue(operate_device(self.manager, self.device.pk, DeviceAction.RESTORE))
+            call_command("advance_queues")
+            first.refresh_from_db()
+            self.assertEqual(first.state, QueueState.WAITING)
+        reopened = (self.start + timedelta(days=1)).replace(hour=6)
+        with at(reopened):
+            call_command("advance_queues")
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.state, QueueState.CALLED)
+        self.assertEqual(first.confirm_by, reopened + timedelta(minutes=6))
+        self.assertEqual(second.state, QueueState.WAITING)
+        self.assertFalse(QueueNotification.objects.filter(operation__action=QueueAction.ROOM_CLOSED).exists())
+
+    def test_notification_and_call_roll_back_together(self):
+        with at(self.start):
+            entry = self.join(self.student)
+            with patch(
+                "queues.services.QueueNotification.objects.get_or_create",
+                side_effect=RuntimeError("通知写入失败"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    advance_device_queue(self.device.pk)
+            entry.refresh_from_db()
+            self.assertEqual(entry.state, QueueState.WAITING)
+            self.assertFalse(entry.operations.filter(action=QueueAction.CALL).exists())
+            advance_device_queue(self.device.pk)
+        self.assertEqual(QueueNotification.for_student(self.student).count(), 1)

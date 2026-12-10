@@ -1,5 +1,7 @@
 from django import forms
 
+from .models import Device
+
 
 class BuildingChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, building):
@@ -41,3 +43,45 @@ class DeviceFilterForm(forms.Form):
         if building and room and room.building_id != building.pk:
             self.add_error("room", "请选择该楼栋内的洗衣房，或选择全部洗衣房。")
         return cleaned_data
+
+
+class QueueTimingForm(forms.ModelForm):
+    class Meta:
+        model = Device
+        fields = ("confirm_seconds", "expected_usage_seconds", "maintenance_seconds")
+        labels = {
+            "confirm_seconds": "确认窗口（秒）",
+            "expected_usage_seconds": "预计占用（秒）",
+            "maintenance_seconds": "检修保位（秒）",
+        }
+
+
+class RoomHoursForm(forms.Form):
+    all_day = forms.BooleanField(label="全天开放", required=False)
+    opens_at = forms.TimeField(
+        label="开放时间", required=False,
+        widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+    )
+    closes_at = forms.TimeField(
+        label="关门时间", required=False,
+        widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+    )
+
+    def __init__(self, data=None, *, room):
+        super().__init__(data, initial={
+            "all_day": room.opens_at is None,
+            "opens_at": room.opens_at,
+            "closes_at": room.closes_at,
+        })
+
+    def clean(self):
+        data = super().clean()
+        if data.get("all_day"):
+            data.update(opens_at=None, closes_at=None)
+        elif "opens_at" in data and "closes_at" in data:
+            opens_at, closes_at = data["opens_at"], data["closes_at"]
+            if opens_at is None or closes_at is None:
+                raise forms.ValidationError("请填写开放时间和关门时间，或选择全天开放。")
+            if opens_at == closes_at:
+                raise forms.ValidationError("开放时间和关门时间须不同。")
+        return data

@@ -25,6 +25,9 @@
         {% elif role == "logistics" %}查看各楼栋设备并管理临时上下线。
         {% else %}查看设备状态、等待人数和开放时段。{% endif %}
       </p>
+      {% if role != "student" %}
+        <p class="workspace-navigation"><a href="{% url 'inventory:room_hours_list' %}">设置洗衣房营业时段</a></p>
+      {% endif %}
     </section>
 
     {% for message in messages %}
@@ -96,12 +99,7 @@
                   {% endif %}
                   <div>
                     <dt>开放时段</dt>
-                    <dd>
-                      {% if device.room.opens_at is None %}全天开放
-                      {% else %}
-                        {{ device.room.opens_at|time:"H:i" }}–{{ device.room.closes_at|time:"H:i" }}{% if device.room.opens_at > device.room.closes_at %}（次日关门）{% endif %}
-                      {% endif %}
-                    </dd>
+                    <dd>{% include "inventory/operating_hours.html" with opens_at=device.room.opens_at closes_at=device.room.closes_at only %}</dd>
                   </div>
                 </dl>
                 {% if actions %}
@@ -114,6 +112,14 @@
                       </button>
                     {% endfor %}
                   </form>
+                {% endif %}
+                {% if role != "student" %}
+                  <div class="device-actions">
+                    <a href="{% url 'inventory:device_audit' device.pk %}">操作审计</a>
+                    {% if role == "building_manager" %}
+                      <a href="{% url 'inventory:queue_timing' device.pk %}{% querystring %}">排队时限</a>
+                    {% endif %}
+                  </div>
                 {% endif %}
                 {% if role == "student" %}
                   {% if row.join_block_reason %}
