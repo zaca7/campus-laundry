@@ -25,17 +25,17 @@ def estimated_wait(device, people_ahead):
 
 
 def join_block_reason(device, queue_size, local_now):
+    is_open, _ = operating_window(device.room, local_now)
+    if not is_open:
+        opens_at = device.room.opens_at
+        next_day = "今天" if local_now.time() < opens_at else "明天"
+        return f"洗衣房未开放，下次开放为{next_day} {opens_at:%H:%M}。"
     if device.state not in (DeviceState.IDLE, DeviceState.IN_USE, DeviceState.AWAITING_PICKUP):
         return f"{device.get_state_display()}，暂不能排队。"
     if queue_size >= device.queue_limit:
         return f"队列已满，预计等待约 {estimated_wait(device, queue_size)}。"
 
-    is_open, _ = operating_window(device.room, local_now)
-    if is_open:
-        return None
-    opens_at = device.room.opens_at
-    next_day = "今天" if local_now.time() < opens_at else "明天"
-    return f"洗衣房未开放，下次开放为{next_day} {opens_at:%H:%M}。"
+    return None
 
 
 def operating_window(room, local_now):
@@ -78,7 +78,7 @@ def join_queue(student, device_id):
         # 学生锁串行化跨设备提交。设备锁与运维共用，串行化队列容量检查。
         get_user_model().objects.select_for_update().get(pk=student.pk)
         device = get_object_or_404(
-            Device.objects.select_related("room").select_for_update(of=("self",)),
+            Device.objects.select_for_update(),
             pk=device_id,
             is_online=True,
         )
@@ -155,9 +155,7 @@ def _lock_student_entry(student, entry_id):
     get_user_model().objects.select_for_update().get(pk=student.pk)
     entries = QueueEntry.objects.filter(student=student)
     reference = get_object_or_404(entries.only("device_id"), pk=entry_id)
-    device = Device.objects.select_related("room").select_for_update(of=("self",)).get(
-        pk=reference.device_id
-    )
+    device = Device.objects.select_for_update().get(pk=reference.device_id)
     entry = get_object_or_404(entries.select_for_update(), pk=entry_id)
     entry.device = device
     return entry
@@ -196,26 +194,30 @@ def _after_tail(now, tail):
 
 
 def _settle_waiting_queue(device, now):
-    _clear_closed_queue(device, now)
+    clear_closed_queue(device, now)
     _expire_call(device, now)
 
 
-def _clear_closed_queue(device, now):
-    closes_at = device.room.closes_at
-    if closes_at is None:
-        return
+def clear_closed_queue(device, now, *, closing_now=False):
+    """在设备行锁内处理定时关门或改时段导致的即时停运。"""
     local_now = timezone.localtime(now)
-    closed_at = datetime.combine(local_now.date(), closes_at, tzinfo=local_now.tzinfo)
-    if local_now < closed_at:
-        closed_at -= timedelta(days=1)
+    entries = device.queue_entries.filter(state__in=QueueEntry.QUEUED_STATES)
+    closed_at = local_now
+    if not closing_now:
+        room = device.room
+        if room.closes_at is None:
+            return
+        closed_at = datetime.combine(local_now.date(), room.closes_at, tzinfo=local_now.tzinfo)
+        if local_now < closed_at:
+            closed_at -= timedelta(days=1)
+        if room.hours_changed_at is not None and closed_at <= room.hours_changed_at:
+            return
 
-    # 从检修恢复到候排的时刻决定是否跨过关门，原排位照常保留。
-    resumed_after_close = QueueOperation.objects.filter(
-        entry_id=OuterRef("pk"), action=QueueAction.RESUME, created_at__gte=closed_at
-    )
-    entries = device.queue_entries.filter(
-        state__in=QueueEntry.QUEUED_STATES, created_at__lt=closed_at
-    ).filter(~Exists(resumed_after_close))
+        # 关门时仍在检修保位的记录，从恢复之时起重新计入候排。
+        resumed_after_close = QueueOperation.objects.filter(
+            entry_id=OuterRef("pk"), action=QueueAction.RESUME, created_at__gte=closed_at
+        )
+        entries = entries.filter(created_at__lt=closed_at).filter(~Exists(resumed_after_close))
     for entry in entries:
         operation = _transition(
             entry, QueueAction.ROOM_CLOSED, QueueState.CANCELLED, occurred_at=now
@@ -248,7 +250,7 @@ def _expire_holds(device, now):
 
 @transaction.atomic
 def advance_device_queue(device_id):
-    device = Device.objects.select_related("room").select_for_update(of=("self",)).get(pk=device_id)
+    device = Device.objects.select_for_update().get(pk=device_id)
     advance_locked_queue(device, timezone.now())
 
 

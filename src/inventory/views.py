@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponseRedirect
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
@@ -13,9 +13,17 @@ from accounts.roles import Role, get_role
 from queues.models import QueueEntry, QueueNotification, QueueOperation, QueueState
 from queues.services import estimated_wait, join_block_reason, operating_window, people_ahead
 
-from .forms import DeviceFilterForm, QueueTimingForm
+from .forms import DeviceFilterForm, QueueTimingForm, RoomHoursForm
 from .models import Building, Device, DeviceAction, DeviceState, LaundryRoom
-from .services import available_device_actions, managed_device, operate_device, update_queue_timing
+from .services import (
+    available_device_actions,
+    managed_device,
+    managed_room,
+    managed_rooms,
+    operate_device,
+    update_queue_timing,
+    update_room_hours,
+)
 
 
 def redirect_to_device_list(request):
@@ -155,3 +163,27 @@ def queue_timing(request, device_id):
             raise PermissionDenied
         form = QueueTimingForm(instance=managed_device(request.user, role, device_id))
     return render(request, "inventory/queue_timing.html", {"form": form, "device": form.instance})
+
+
+@login_required
+@require_safe
+def room_hours_list(request):
+    rooms = managed_rooms(request.user, get_role(request.user))
+    return render(request, "inventory/room_hours_list.html", {"rooms": rooms})
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def room_hours(request, room_id):
+    if request.method == "POST":
+        room, form = update_room_hours(request.user, room_id, request.POST)
+        if form.is_valid():
+            messages.success(request, "已保存营业时段。")
+            return redirect("inventory:room_hours", room_id=room.pk)
+    else:
+        room = managed_room(request.user, get_role(request.user), room_id)
+        form = RoomHoursForm(room=room)
+    latest_change = room.hours_changes.select_related("actor").order_by("-changed_at", "-pk").first()
+    return render(request, "inventory/room_hours.html", {
+        "room": room, "form": form, "latest_change": latest_change,
+    })

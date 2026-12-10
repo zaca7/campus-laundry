@@ -48,6 +48,7 @@ class LaundryRoom(models.Model):
     name = models.CharField(max_length=100)
     opens_at = models.TimeField(default=time(6), null=True, blank=True)
     closes_at = models.TimeField(default=time(23), null=True, blank=True)
+    hours_changed_at = models.DateTimeField(null=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -69,6 +70,16 @@ class LaundryRoom(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class RoomHoursChange(models.Model):
+    room = models.ForeignKey(LaundryRoom, on_delete=models.PROTECT, related_name="hours_changes")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    previous_opens_at = models.TimeField(null=True)
+    previous_closes_at = models.TimeField(null=True)
+    opens_at = models.TimeField(null=True)
+    closes_at = models.TimeField(null=True)
+    changed_at = models.DateTimeField()
 
 
 class DeviceType(models.TextChoices):

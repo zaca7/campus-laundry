@@ -1,0 +1,33 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}洗衣房营业时段{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading" aria-labelledby="room-hours-title">
+      <a href="{% url 'inventory:device_list' %}">返回洗衣设备</a>
+      <h1 id="room-hours-title">洗衣房营业时段</h1>
+    </section>
+    {% if rooms %}
+      <ul class="device-grid" role="list">
+        {% for room in rooms %}
+          <li class="device-card">
+            <h2>{{ room.name }}</h2>
+            <p>{{ room.building.campus.name }} · {{ room.building.name }}</p>
+            <p>{% include "inventory/operating_hours.html" with opens_at=room.opens_at closes_at=room.closes_at only %}</p>
+            <p class="workspace-navigation">
+              <a href="{% url 'inventory:room_hours' room.pk %}" aria-label="设置{{ room.name }}营业时段">设置时段</a>
+            </p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="inventory-empty">没有可配置的洗衣房。</p>
+    {% endif %}
+  </div>
+{% endblock %}
