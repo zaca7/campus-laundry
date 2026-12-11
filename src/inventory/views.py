@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import redirect, render
@@ -13,8 +14,8 @@ from accounts.roles import Role, get_role
 from queues.models import QueueEntry, QueueNotification, QueueOperation, QueueState
 from queues.services import estimated_wait, join_block_reason, operating_window, people_ahead
 
-from .forms import DeviceFilterForm, QueueTimingForm, RoomHoursForm
-from .models import Building, Device, DeviceAction, DeviceState, LaundryRoom
+from .forms import DeviceCreateForm, DeviceFilterForm, QueueTimingForm, RoomHoursForm
+from .models import Building, Device, DeviceAction, DeviceOperation, DeviceState, LaundryRoom
 from .services import (
     available_device_actions,
     managed_device,
@@ -112,6 +113,38 @@ def device_list(request):
             "unread_notifications": unread_notifications,
         },
     )
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def device_create(request):
+    if get_role(request.user) != Role.LOGISTICS:
+        raise PermissionDenied
+
+    form = DeviceCreateForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                device = form.save()
+                DeviceOperation.objects.create(
+                    device=device,
+                    actor=request.user,
+                    action=DeviceAction.REGISTER,
+                    previous_state="",
+                    next_state=device.state,
+                    was_online=False,
+                    is_online=device.is_online,
+                )
+        except IntegrityError:
+            if not Device.objects.filter(asset_tag=form.cleaned_data["asset_tag"]).exists():
+                raise
+            form.add_error("asset_tag", "设备编号已存在。")
+        else:
+            messages.success(request, "设备已登记。")
+            return HttpResponseRedirect(
+                reverse("inventory:device_list", query={"room": device.room_id})
+            )
+    return render(request, "inventory/device_create.html", {"form": form})
 
 
 @login_required

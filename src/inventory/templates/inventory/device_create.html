@@ -1,0 +1,22 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}新增设备{% endblock %}
+
+{% block content %}
+  <div class="workspace">
+    <p><a href="{% url 'inventory:device_list' %}">返回洗衣设备</a></p>
+    <h1>新增设备</h1>
+    <form method="post" class="account-panel">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="form-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <button class="button button-primary" type="submit">登记设备</button>
+    </form>
+  </div>
+{% endblock %}

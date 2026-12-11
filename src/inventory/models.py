@@ -96,6 +96,7 @@ class DeviceState(models.TextChoices):
 
 
 class DeviceAction(models.TextChoices):
+    REGISTER = "register", "新增设备"
     TAKE_OFFLINE = "take-offline", "临时下线"
     BRING_ONLINE = "bring-online", "重新上线"
     REPORT_FAULT = "report-fault", "报修"
@@ -199,7 +200,7 @@ class DeviceOperation(models.Model):
     device = models.ForeignKey(Device, on_delete=models.PROTECT, related_name="operations")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
     action = models.CharField(max_length=16, choices=DeviceAction)
-    previous_state = models.CharField(max_length=16, choices=DeviceState)
+    previous_state = models.CharField(max_length=16, choices=DeviceState, blank=True)
     next_state = models.CharField(max_length=16, choices=DeviceState)
     was_online = models.BooleanField()
     is_online = models.BooleanField()
