@@ -26,7 +26,7 @@ cd release/中期交流 && node build-deck.js
 ## 汇报前待办
 
 - [ ] 全组过一遍演讲者备注（视图 → 备注页），按 6.5–7 分钟排练一轮
-- [ ] 第 5 页演示：现场跑业务链或准备录屏兜底（服务：`python src/manage.py runserver`；演示账号 logistics / manager_a / student1，口令 demo-123456）
-- [ ] 若 #14 在 12/13 前合并，第 5 页演示链可延长到「叫号 → 确认」，右侧备注卡同步删去
-- [ ] ZAP（#35）出结果后，第 6 页「进行中」一行可改为实际扫描结论
+- [ ] 第 5 页演示：现场跑业务链或备份录屏（服务：`python src/manage.py runserver`；演示账号 demo_logistics / demo_manager / demo_student / demo_student2，口令 demo-123456；`python src/manage.py seed_demo` 一键重建，`advance_queues` 推进叫号）
+- [x] 12/12：#14/#9/#11 已合并，演示链含叫号确认；截图与数字已刷新（83 条测试 / 11 表 82 字段 / T-01 限流）
+- [x] 12/11：ZAP 阶段报告已归档（高危 0，CSP 已修复），第 6 页已更新
 - [ ] 12/13 23:59 前确认 Canvas「中期交流PPT」作业是否需要上传（以老师最新通知为准）

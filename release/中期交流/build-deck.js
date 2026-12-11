@@ -47,7 +47,7 @@ t(s, { x: 0.75, y: 4.35, w: 6.6, h: 0.4, fontSize: 14, color: "9FC7BE", text: "�
 });
 t(s, { x: 0.75, y: 6.55, w: 6.0, h: 0.35, fontSize: 13, color: "9FC7BE", text: "2026 年 12 月 14 日" });
 s.addImage({ path: "assets/student-devices.jpg", x: 8.35, y: 0.95, w: 4.25, h: 4.42, sizing: { type: "cover", w: 4.25, h: 4.42 } });
-t(s, { x: 8.35, y: 5.47, w: 4.25, h: 0.32, fontSize: 12, color: "9FC7BE", text: "学生端：排位 / 前方人数 / 预计等待实时可见" });
+t(s, { x: 8.35, y: 5.47, w: 4.25, h: 0.32, fontSize: 12, color: "9FC7BE", text: "学生端：叫号确认 / 排位 / 站内通知实时可见" });
 s.addNotes("开场 20 秒：一句话定位——校园洗衣房的设备运营与排队系统，三端角色。介绍组内 ABCD 分工，直接进需求。（本页约 0.5 分钟）");
 
 /* ---------- 2 需求分析 ---------- */
@@ -76,7 +76,7 @@ t(s, { x: 5.55, y: 5.55, w: 7.28, h: 0.75, fontSize: 13.5, color: TEXT, valign: 
   t(s, { x, y: 6.05, w: 2.9, h: 0.55, fontSize: 32, bold: true, color: PRIMARY, text: n });
   t(s, { x, y: 6.62, w: 2.9, h: 0.3, fontSize: 12, color: MUTED, text: label });
 });
-sourceLine(s, "来源：组会决议《2026-12-03 首周规则冻结》 · SRS v2（docs/SRS-v2.md）");
+sourceLine(s, "来源：组会决议《2026-12-03 首周规则冻结》 · SRS v2（docs/SRS-v2.md） · 用例图源 docs/diagrams/use-cases.puml");
 pageNum(s, 2);
 s.addNotes("约 1.5 分钟。讲三端边界一句带过；规则表挑 R3（全局一条）与 R4（6 小时解散）讲为什么——防囤号、防无限保位。强调「冻结机制」：数字有唯一权威来源。");
 
@@ -121,13 +121,13 @@ t(s, { x: 9.2, y: 1.42, w: 3.63, h: 0.35, fontSize: 15, bold: true, color: PRIMA
   t(s, { x: 9.72, y, w: 3.15, h: 0.3, fontSize: 14, bold: true, color: TEXT, text: h });
   t(s, { x: 9.72, y: y + 0.32, w: 3.15, h: 0.42, fontSize: 11.5, color: MUTED, text: d });
 });
-[["类图映射代码", "45 个字段冻结成数据字典，类图与 models.py 一一对应"], ["时序图含安全点", "登录时序含 CSRF / ORM 参数化 / PBKDF2 / 会话轮换 / 统一错误提示"], ["图源码全部入库", "9 组 .puml + svg 入库 docs/diagrams/，改图走 PR 评审"]].forEach(([h, d], i) => {
+[["类图映射代码", "11 表 82 字段冻结成数据字典，类图与 models.py 一一对应"], ["时序图含安全点", "登录时序含 CSRF / ORM 参数化 / PBKDF2 / 会话轮换 / 统一错误提示"], ["图源码全部入库", "9 组 .puml + svg 入库 docs/diagrams/，改图走 PR 评审"]].forEach(([h, d], i) => {
   const x = M + i * 4.205;
   card(s, x, 5.35, 3.92, 1.25);
   t(s, { x: x + 0.26, y: 5.56, w: 3.45, h: 0.34, fontSize: 14.5, bold: true, color: PRIMARY, text: h });
   t(s, { x: x + 0.26, y: 5.92, w: 3.45, h: 0.6, fontSize: 11.5, color: TEXT, text: d });
 });
-sourceLine(s, "来源：SDD（docs/SDD.md）· 组件图源 docs/diagrams/components.puml · 数据字典（45 字段冻结）");
+sourceLine(s, "来源：SDD（docs/SDD.md）· 组件图源 docs/diagrams/components.puml · 数据字典（11 表 82 字段）");
 pageNum(s, 3);
 s.addNotes("约 1 分钟。指组件图讲依赖方向单向、ORM 收口；右侧四条决策各念标题即可，细节留给证据链页。");
 
@@ -140,7 +140,7 @@ t(s, { x: 8.25, y: 1.45, w: 4.58, h: 0.85, fontSize: 38, bold: true, color: PRIM
 t(s, { x: 8.25, y: 2.32, w: 4.58, h: 0.55, fontSize: 13, color: MUTED, text: "脚本从 DFD 生成候选 → 人工分诊（裁 / 并 / 深）→ 定稿 10 条" });
 card(s, 8.25, 3.05, 4.58, 2.0);
 t(s, { x: 8.52, y: 3.28, w: 4.0, h: 0.34, fontSize: 14.5, bold: true, color: PRIMARY, text: "状态列 = 编码任务清单" });
-t(s, { x: 8.52, y: 3.66, w: 4.0, h: 1.2, fontSize: 12, color: TEXT, text: "每条威胁：场景 → 设计对策 → 代码文件 → 测试状态，全部有落点。确认 / 通知 / 关门清队随 #14 #9 #11 开发补验证（T-05 / T-09 / T-10）。" });
+t(s, { x: 8.52, y: 3.66, w: 4.0, h: 1.2, fontSize: 12, color: TEXT, text: "每条威胁：场景 → 设计对策 → 代码文件 → 测试状态，全部有落点。10 条中 9 条本地通过，登录限流（T-01）已实现；仅人工调队审计（T-06）待补。" });
 [["S", "仿冒", 1], ["T", "篡改", 4], ["R", "抵赖", 1], ["I", "信息泄露", 2], ["D", "拒绝服务", 1], ["E", "权限提升", 1]].forEach(([k, name, n], i) => {
   const x = M + i * 2.055;
   card(s, x, 6.05, 1.93, 0.72, "FFFFFF");
@@ -157,28 +157,28 @@ s.addNotes("约 1.5 分钟。DFD 讲「一条数据流就是一个攻击面」�
 s = pres.addSlide();
 title(s, "编码实现：三端可运行，现场可演示");
 s.addImage({ path: "assets/student-devices.jpg", x: M, y: 1.4, w: 3.95, h: 4.11, sizing: { type: "cover", w: 3.95, h: 4.11 } });
-t(s, { x: M, y: 5.62, w: 3.95, h: 0.32, fontSize: 12.5, bold: true, color: TEXT, text: "学生端：排位第 1 位 · 前方 0 人" });
-t(s, { x: M, y: 5.95, w: 3.95, h: 0.55, fontSize: 11.5, color: MUTED, text: "设备五态可见：A1 检修中不可入队，A2 / B1 空闲可入队尾" });
+t(s, { x: M, y: 5.62, w: 3.95, h: 0.32, fontSize: 12.5, bold: true, color: TEXT, text: "学生端：已叫号待确认，10 分钟窗口倒计时" });
+t(s, { x: M, y: 5.95, w: 3.95, h: 0.55, fontSize: 11.5, color: MUTED, text: "「确认使用」取得使用权；过期自动顺延下一位，不占他人资格" });
 s.addImage({ path: "assets/manager-devices.jpg", x: 4.7, y: 1.4, w: 3.95, h: 4.11, sizing: { type: "cover", w: 3.95, h: 4.11 } });
 t(s, { x: 4.7, y: 5.62, w: 3.95, h: 0.32, fontSize: 12.5, bold: true, color: TEXT, text: "管理员端：仅授权楼栋设备" });
 t(s, { x: 4.7, y: 5.95, w: 3.95, h: 0.55, fontSize: 11.5, color: MUTED, text: "检修机可「核实恢复」；越楼请求 403、数据零变化（有断言）" });
 t(s, { x: 8.9, y: 1.42, w: 3.93, h: 0.34, fontSize: 14.5, bold: true, color: PRIMARY, text: "演示业务链" });
-[["后勤建台账", "园区→楼栋→洗衣房→设备"], ["管理员运维", "报修 / 恢复 / 上下线"], ["学生入队", "全局唯一名额"], ["排位与取消", "实时排位 / 释放名额"], ["跨楼请求 403", "越权当场拦截"]].forEach(([h, d], i) => {
+[["后勤建台账","登记页 + 园区→楼栋→洗衣房→设备"], ["管理员运维","报修 / 恢复 / 上下线 / 腾空"], ["学生入队","全局唯一名额"], ["叫号与确认","10 分钟窗口内取得使用权"], ["跨楼请求 403","越权当场拦截"]].forEach(([h, d], i) => {
   const y = 1.9 + i * 0.84;
   const isLast = i === 4;
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 8.9, y, w: 3.93, h: 0.7, rectRadius: 0.07, fill: { color: isLast ? ACCENT : TINT }, line: { type: "none" }, shadow: shadow() });
   t(s, { x: 9.1, y: y + 0.07, w: 3.6, h: 0.28, fontSize: 12.5, bold: true, color: isLast ? "FFFFFF" : TEXT, text: h });
   t(s, { x: 9.1, y: y + 0.37, w: 3.6, h: 0.26, fontSize: 10.5, color: isLast ? "FFE3D3" : MUTED, text: d });
 });
-t(s, { x: 8.9, y: 6.2, w: 3.93, h: 0.7, fontSize: 11.5, color: MUTED, text: "叫号 / 确认状态机开发中（#14），中期后并入演示链" });
+t(s, { x: 8.9, y: 6.2, w: 3.93, h: 0.7, fontSize: 11.5, color: MUTED, text: "叫号、确认、站内通知、营业时段已全部上线（#14 / #9 / #11）" });
 sourceLine(s, "运行环境：Django 5.2 · Bootstrap · SQLite 开发 / MySQL 8.0 验收");
 pageNum(s, 5);
 s.addNotes("约 1 分钟。现场按业务链走一遍（或播录屏）；重点停在最后一步：拿管理员会话请求他楼设备，页面 403——为下一页证据链做铺垫。");
 
 /* ---------- 6 测试成果 ---------- */
 s = pres.addSlide();
-title(s, "测试与质量：40 条自动化测试全绿");
-[[ "40", "自动化测试", "SQLite 下 38 过 + 2 条并发转真机"], ["40/40", "MySQL 8.0 真机", "双连接并发场景 0 跳过全通过"], ["0", "Bandit 高危告警", "静态扫描 31 个源文件"], ["38", "验收用例矩阵", "28 功能 + 8 安全 + 2 并发"]].forEach(([n, label, sub], i) => {
+title(s, "测试与质量：83 条自动化测试全绿");
+[[ "83", "自动化测试", "SQLite 下 79 过 + 4 条并发转真机"], ["78/78", "MySQL 8.0 真机", "双连接并发场景全部通过"], ["0", "Bandit 高危告警", "静态扫描 39 个源文件"], ["38", "验收用例矩阵", "28 功能 + 8 安全 + 2 并发"]].forEach(([n, label, sub], i) => {
   const x = M + i * 3.12;
   card(s, x, 1.45, 2.9, 2.05, i === 1 ? TINT : "FFFFFF");
   t(s, { x: x + 0.25, y: 1.72, w: 2.45, h: 0.85, fontSize: 44, bold: true, color: i === 1 ? ACCENT : PRIMARY, text: n });
@@ -186,15 +186,15 @@ title(s, "测试与质量：40 条自动化测试全绿");
   t(s, { x: x + 0.25, y: 2.95, w: 2.45, h: 0.45, fontSize: 11, color: MUTED, text: sub });
 });
 t(s, { x: M, y: 3.95, w: 7.0, h: 0.4, fontSize: 15, bold: true, color: PRIMARY, text: "并发与安全：真机证据" });
-[["并发双连接实测", "同一学生并发入队仅 1 条成功；两人争最后名额仅 1 人入队（C-01 / F-19），SQLite 不支持的行锁在 MySQL 8.0 上逐条验证"],
- ["登录安全回归", "会话轮换（防固定）· CSRF 强制 · 统一错误提示（防账号枚举）· 越权 403 同时断言数据库零变化"]].forEach(([h, d], i) => {
+[["并发双连接实测", "同一学生并发入队仅 1 条成功；两人争最后名额仅 1 人入队（C-01 / F-19）；叫号分配与确认并发 C-02 亦通过——SQLite 不支持的行锁在 MySQL 8.0 上逐条验证"],
+ ["登录与输入输出回归", "会话轮换 · CSRF 强制 · 统一错误提示 · 5 次失败锁定 10 分钟 · 筛选值 ORM 绑定实证（S-05）· 名称转义断言（S-06）· 越权 403 同时断言数据库零变化"]].forEach(([h, d], i) => {
   const y = 4.45 + i * 1.12;
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: M, y: y + 0.06, w: 0.34, h: 0.34, rectRadius: 0.07, fill: { color: PRIMARY }, line: { type: "none" } });
   t(s, { x: M, y: y + 0.06, w: 0.34, h: 0.34, align: "center", valign: "middle", fontSize: 12, bold: true, color: "FFFFFF", text: String(i + 1) });
   t(s, { x: M + 0.52, y, w: 12.0, h: 0.34, fontSize: 14.5, bold: true, color: TEXT, text: h });
   t(s, { x: M + 0.52, y: y + 0.36, w: 12.0, h: 0.62, fontSize: 12.5, color: MUTED, text: d });
 });
-t(s, { x: M, y: 6.6, w: 12.3, h: 0.34, fontSize: 12.5, color: MUTED, text: "进行中：ZAP 基线动态扫描（#35）；C-02 分配 / 确认并发随 #14 实现后补验证" });
+t(s, { x: M, y: 6.6, w: 12.3, h: 0.34, fontSize: 12.5, color: MUTED, text: "进行中：ZAP 候选版 HTTPS 复扫（#35，阶段报告高危 0）；云上按最新提交复跑候选验收（#19）" });
 sourceLine(s, "来源：test/中期交流测试素材.md · test/bandit.html · 排队验收记录（MySQL 8.0.46 容器实测）");
 pageNum(s, 6);
 s.addNotes("约 1 分钟。念四个数字即可，重点讲「为什么 40/40 要真机」：SQLite 没有行锁，并发正确性必须在部署同款数据库验证。");
@@ -242,8 +242,8 @@ t(s, { x: M, y: 1.5, w: 5.9, h: 0.36, fontSize: 15, bold: true, color: "7FD1C4",
 });
 t(s, { x: 6.9, y: 1.5, w: 5.9, h: 0.36, fontSize: 15, bold: true, color: "7FD1C4", text: "里程碑" });
 [["12/14", "中期交流（本报告）", "5–8 分钟 · 三端演示 + 证据链"],
- ["至 12/24", "功能与部署收尾", "#14 叫号确认 · #9 站内通知 · #11 运营时段 · #18 华为云部署（附部署手册）"],
- ["12/28–31", "终期汇报", "可运行系统 · 测试报告 · Bandit / ZAP 高危清零 · 上线演示"]].forEach(([d, h, sub], i) => {
+ ["至 12/24", "功能与部署收尾", "云上候选版复跑（#19）· HTTPS 复扫（#35）· 人工调队补齐 · 终版文档组装"],
+ ["12/28–31", "终期汇报", "可运行系统 · 测试报告 · Bandit / ZAP 高危清零 · 部署基线与应急演练 · 上线演示"]].forEach(([d, h, sub], i) => {
   const y = 2.05 + i * 1.42;
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 6.9, y: y + 0.08, w: 1.25, h: 0.5, rectRadius: 0.09, fill: { color: i === 2 ? ACCENT : "11504A" }, line: { type: "none" } });
   t(s, { x: 6.9, y: y + 0.08, w: 1.25, h: 0.5, align: "center", valign: "middle", fontSize: 13, bold: true, color: "FFFFFF", text: d });
