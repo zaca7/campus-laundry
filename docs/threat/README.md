@@ -6,6 +6,8 @@
 
 [DFD 源码](dfd-level1.puml) · [脚本生成的候选表](threats-candidates.csv) · **[评审工作表：10 条威胁及其测试](threats.csv)**
 
+**验证基线**　代码与字段按 `3e0a867` 核对，本次 SQLite 回归 74 条通过、4 条并发用例跳过。C-01、C-02 和最后名额竞争引用 `0ee0c35` 的本地 MySQL 8.0.46 记录（70 条全部通过）。云上候选版复测由 #19 跟踪。[验收矩阵与实测记录](../../test/全量验收矩阵.md) · [设备与排队数据字典](../设备模型数据字典.md)
+
 ## 图与设计核对
 
 | DFD 元素 | 授权边界与数据落点 |
@@ -13,9 +15,9 @@
 | 外部实体 | 学生操作本人资格；楼栋管理员处理本楼现场及审计；后勤管理全园区资产、授权与审计。三者与 [SRS 用例图](../diagrams/use-cases.svg) 一致。 |
 | P1 / D1 | 三类账号共用 Django User、Group、Session，角色取自服务端。 |
 | P2、P5、P6 / D2 | Campus、Building、LaundryRoom、Device、BuildingManagerAssignment。上架归后勤，现场腾空、检修归授权管理员。 |
-| P3、P4 / D3 | QueueEntry 关联学生与设备。入队取消已有，关门清队、叫号与到期确认待 #11、#14。 |
-| P7 / D4 | 通知只向本人下发及展示。D4 为 #9 的目标存储，基线尚无通知表。 |
-| P8 / D5 | DeviceOperation 已记设备动作。审计查询依角色授权，腾空、调队及对应审计待验。 |
+| P3、P4 / D3 | QueueEntry 关联学生与设备。清队、叫号和确认在设备锁内重查资格与时限。 |
+| P7 / D4 | QueueNotification 关联排队操作，收件人取该记录的学生。QueueNotificationReceipt 保存首次已读时间。 |
+| P8 / D5 | DeviceOperation、QueueOperation 分别记录设备与排队动作，设备审计页按授权查询。人工调队及其审计待验。 |
 
 [库存类图](../diagrams/inventory-models.svg) · [排队类图](../diagrams/queue-model.svg) · [权限矩阵](../设备权限与状态转换.md) · [模块设计](../SDD.md)
 
@@ -25,4 +27,4 @@
 
 **评审示例**：M-02 越楼操作 → T-02 权限提升 → SEC-REQ-03 服务端楼栋校验 → `operate_device` → F-05 本楼成功、S-02 跨楼 403；回读设备字段及更新时间无变化，审计记录数不增。[权限代码](../../src/inventory/services.py) · [测试断言](../../test/test_device_views.py) · [执行记录](../../test/设备模型验收记录.md)
 
-T-01～05 延续旧稿 TH-01～05 的场景。表中“已测”只指所列入口。失败限流、到号确认、消息归属、跨夜清队等仍需相应用例和执行记录。[需求追踪](../SRS-v2.md) · [验收矩阵](../../test/全量验收矩阵.md)
+T-01～05 延续旧稿 TH-01～05 的场景。表中“已测”只指所列入口。登录失败限流与留痕、人工调队及其审计仍待补齐。[需求追踪](../SRS-v2.md) · [验收矩阵](../../test/全量验收矩阵.md)

@@ -2,7 +2,7 @@
 
 ## 1　引言
 
-本设计承接 [SRS v2](SRS-v2.md)。实现对照基线为 `5bc59d1`。入队和设备操作可从现有服务核对；下文标为“目标”的流程供实现与验收评审。
+本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线。第 3 章、两张类图和威胁工作表按 `3e0a867` 更新。
 
 ## 2　总体架构
 
@@ -16,19 +16,11 @@
 
 ## 3　数据设计
 
-园区 → 楼栋 → 洗衣房 → 设备逐级归属。管理员授权连接账号与楼栋，设备操作记录连接操作者与设备。[六表类图](diagrams/inventory-models.svg) · [设备字段字典](设备模型数据字典.md) · [权限与状态转换](设备权限与状态转换.md)
+园区 → 楼栋 → 洗衣房 → 设备逐级归属。楼栋绑定限定管理员的操作范围，设备动作与运营时段修改分别写入 DeviceOperation 和 RoomHoursChange。[台账类图](diagrams/inventory-models.svg) · [设备与排队字段字典](设备模型数据字典.md)
 
-![排队记录与用户、设备的关系](diagrams/queue-model.svg)
+![排队记录、操作、通知与已读回执](diagrams/queue-model.svg)
 
-| QueueEntry 字段 | 当前定义与约束 |
-|---|---|
-| id | UUID 主键，自动生成 |
-| student / device | 分别引用登录账号和设备，均为必填，删除受 PROTECT 保护 |
-| state | 最长 16 字符，默认 WAITING。有效态 WAITING、CALLED、IN_USE、HELD，终态 CANCELLED、COMPLETED、EXPIRED、FAULT_TERMINATED |
-| active_student_id | 持久化生成列。有效态取学生键，终态为 NULL。唯一约束 `uq_queue_active_student` 保证每人全局最多一条有效记录 |
-| queued_at / created_at / updated_at | 入队排序时刻、创建时刻、最近保存时刻。等待记录按 queued_at、id 排序，已到号者在前 |
-
-数据库以 `ck_queue_state` 限定状态值，以 `ix_queue_device_rank` 支持设备内排序。到号期限、检修剩余时间、同设备唯一保留资格及通知收件人仍需随 #9、#14 设计迁移。个人排队唯一键只约束学生维度。[排队类图源](diagrams/queue-model.puml) · [模型](../src/queues/models.py) · [初始迁移](../src/queues/migrations/0001_initial.py)
+QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格。叫号以 `call_id` 区分轮次，以 `confirm_by` 判断到期。QueueOperation 记录状态转换，每次操作最多生成一条通知，每条通知最多一条已读回执。[排队类图源](diagrams/queue-model.puml) · [模型](../src/queues/models.py)
 
 口令由 Django 存储为带盐哈希，应用密钥取自环境，页面只向本人展示排队和通知详情。设备审计仅留业务所需人员标识、目标、时刻和前后状态。
 
@@ -37,10 +29,10 @@
 | 模块 | 入口、职责与当前边界 |
 |---|---|
 | 账号 | `accounts:login/logout` 建立或注销会话。角色入口通过 `get_role` 判定，恰有一个业务角色才可进入相应工作台。[路由](../src/accounts/urls.py) · [角色](../src/accounts/roles.py) |
-| 设备 | `inventory:device_list` 按角色筛选。`device_operation` 通过 `operate_device` 锁设备、核验楼栋、改变状态并写审计。建改台账、绑定授权与人工调队按 SRS 验收。[视图](../src/inventory/views.py) · [服务](../src/inventory/services.py) |
+| 设备 | `inventory:device_list` 按角色筛选。`device_operation` 通过 `operate_device` 锁设备、核验楼栋、改变状态并写审计。后勤通过 `device_create` 登记设备并写审计。[视图](../src/inventory/views.py) · [服务](../src/inventory/services.py) |
 | 排队 | `queues:join/cancel` 接收 POST。入队先锁学生再锁在线设备，重查有效记录、队长、设备状态与营业时段后写 WAITING。取消仅处理本人 WAITING。[路由](../src/queues/urls.py) · [服务](../src/queues/services.py) |
-| 调度与通知（目标） | #14 在事务内完成分配、过号、确认、故障与腾空。#11 处理尾窗和关门清队。#9 以业务事件和收件人去重，提交成功后可见，读取及已读标记按本人过滤。 |
-| 审计 | 设备动作与 DeviceOperation 同事务。目标查询按后勤全园区、管理员本楼过滤；调队等新增写入亦须与变更同事务。[数据模型](../src/inventory/models.py) |
+| 调度与通知 | `queues` 处理叫号、确认、检修、腾空、尾窗和关门清队。通知按排队操作去重，通过记录归属限定读者。[服务](../src/queues/services.py) · [视图](../src/queues/views.py) |
+| 审计 | 设备动作与 DeviceOperation 同事务。设备审计页按授权展示设备或队列日志。人工调队及审计仍待实现与验收。[数据模型](../src/inventory/models.py) |
 
 ![登录成功与失败时序](diagrams/login-sequence.svg)
 
