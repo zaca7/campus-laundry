@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Device
+from .models import Device, LaundryRoom
 
 
 class BuildingChoiceField(forms.ModelChoiceField):
@@ -43,6 +43,22 @@ class DeviceFilterForm(forms.Form):
         if building and room and room.building_id != building.pk:
             self.add_error("room", "请选择该楼栋内的洗衣房，或选择全部洗衣房。")
         return cleaned_data
+
+
+class DeviceCreateForm(forms.ModelForm):
+    room = RoomChoiceField(
+        queryset=LaundryRoom.objects.select_related("building__campus").order_by(
+            "building__campus__code", "building__code", "code"
+        ),
+        label="所属洗衣房",
+        empty_label="选择洗衣房",
+        widget=forms.Select,
+    )
+
+    class Meta:
+        model = Device
+        fields = ("room", "asset_tag", "name", "device_type")
+        labels = {"asset_tag": "设备编号", "name": "设备名称", "device_type": "设备类型"}
 
 
 class QueueTimingForm(forms.ModelForm):

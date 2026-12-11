@@ -26,7 +26,10 @@
         {% else %}查看设备状态、等待人数和开放时段。{% endif %}
       </p>
       {% if role != "student" %}
-        <p class="workspace-navigation"><a href="{% url 'inventory:room_hours_list' %}">设置洗衣房营业时段</a></p>
+        <p class="workspace-navigation">
+          {% if role == "logistics" %}<a href="{% url 'inventory:device_create' %}">新增设备</a>{% endif %}
+          <a href="{% url 'inventory:room_hours_list' %}">设置洗衣房营业时段</a>
+        </p>
       {% endif %}
     </section>
 

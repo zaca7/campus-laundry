@@ -58,6 +58,72 @@ class DeviceViewTests(TestCase):
     def operation_url(device, action):
         return reverse("inventory:device_operation", args=[device.pk, action])
 
+    def test_logistics_registers_device_in_selected_room_with_audit(self):
+        # F-03 / FR-02
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.logistics)
+        url = reverse("inventory:device_create")
+        self.assertContains(client.get(url), "所属洗衣房")
+        payload = {
+            "room": self.room_b.pk,
+            "asset_tag": "D-NEW",
+            "name": "新烘干机",
+            "device_type": "DRYER",
+            "is_online": "true",
+            "state": DeviceState.IDLE,
+        }
+        self.assertEqual(client.post(url, payload).status_code, 403)
+        self.assertFalse(Device.objects.filter(asset_tag="D-NEW").exists())
+
+        payload["csrfmiddlewaretoken"] = client.cookies[settings.CSRF_COOKIE_NAME].value
+        response = client.post(url, payload, follow=True)
+        self.assertContains(response, "设备已登记")
+        self.assertContains(response, "乙一洗衣房")
+        self.assertContains(response, "D-NEW")
+        device = Device.objects.get(asset_tag="D-NEW")
+        self.assertEqual(device.room, self.room_b)
+        self.assertEqual(device.room.building, self.building_b)
+        self.assertEqual(device.device_type, "DRYER")
+        self.assertFalse(device.is_online)
+        self.assertEqual(device.state, DeviceState.UNKNOWN)
+        operation = device.operations.get()
+        self.assertEqual(operation.action, DeviceAction.REGISTER)
+        self.assertEqual(operation.actor, self.logistics)
+        self.assertEqual(operation.next_state, DeviceState.UNKNOWN)
+
+    def test_device_registration_rejects_other_roles(self):
+        url = reverse("inventory:device_create")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        for user in (self.manager_a, self.student):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.post(url, {
+                    "room": self.room_a.pk,
+                    "asset_tag": "D-DENIED",
+                    "name": "未授权设备",
+                    "device_type": "DRYER",
+                }).status_code, 403)
+        self.assertFalse(Device.objects.filter(asset_tag="D-DENIED").exists())
+        self.assertFalse(DeviceOperation.objects.exists())
+
+    def test_device_registration_rejects_duplicate_assets_and_unknown_rooms(self):
+        url = reverse("inventory:device_create")
+        self.client.force_login(self.logistics)
+        new_device = {"name": "新设备", "device_type": "WASHER"}
+
+        duplicate = self.client.post(url, {
+            **new_device, "room": self.room_a.pk, "asset_tag": self.device_a.asset_tag
+        })
+        self.assertIn("asset_tag", duplicate.context["form"].errors)
+        missing_room = self.client.post(url, {
+            **new_device, "room": uuid4(), "asset_tag": "D-UNKNOWN"
+        })
+        self.assertIn("room", missing_room.context["form"].errors)
+        self.assertEqual(Device.objects.filter(asset_tag=self.device_a.asset_tag).count(), 1)
+        self.assertFalse(Device.objects.filter(asset_tag="D-UNKNOWN").exists())
+        self.assertFalse(DeviceOperation.objects.exists())
+
     def test_student_filters_online_devices_by_building_and_room(self):
         # F-04
         self.client.force_login(self.student)
