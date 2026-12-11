@@ -209,3 +209,18 @@
   padding-inline: 0.75rem;
   font-size: 0.875rem;
 }
+
+.room-hours-form {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 0;
+}
+
+.room-hours-form .form-field {
+  max-inline-size: 28rem;
+}
+
+.room-hours-form .button {
+  justify-self: start;
+  margin-block-start: 0;
+}

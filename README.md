@@ -19,6 +19,12 @@ $env:DJANGO_DEBUG = '1'
 
 首次配置本地账号时，在同一 PowerShell 会话执行 `.\.venv\Scripts\python.exe .\src\manage.py createsuperuser` 建立 Django 后台管理员。然后通过 `/admin/` 创建业务账号并为每个账号选一个业务组。迁移已创建 `logistics`（后勤）、`building_manager`（楼栋管理员）和 `student`（学生）。业务角色和 Django 后台权限独立配置。
 
+## 排队定时推进
+
+应用迁移后，在使用相同 Django 配置和数据库的定时任务中每分钟运行 `python src/manage.py advance_queues`，处理叫号、过号、使用到期、检修保位到期和停运清队。本地演示可在第二个终端手动运行同一命令。
+
+后勤和楼栋管理员可从洗衣设备页进入「设置洗衣房营业时段」，为有权管理的洗衣房填写开放、关门时间或选择全天开放。保存后立即应用到该洗衣房的设备。
+
 ## 项目目录
 
 - `docs/` 存放项目章程、需求和设计说明。

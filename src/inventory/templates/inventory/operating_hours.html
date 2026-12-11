@@ -1,0 +1,3 @@
+{% if opens_at is None %}全天开放
+{% else %}{{ opens_at|time:"H:i" }}–{{ closes_at|time:"H:i" }}{% if opens_at > closes_at %}（次日关门）{% endif %}
+{% endif %}

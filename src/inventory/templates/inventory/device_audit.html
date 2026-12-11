@@ -1,0 +1,49 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}操作审计{% endblock %}
+
+{% block content %}
+  <div class="workspace">
+    <p><a href="{% url 'inventory:device_list' %}">返回洗衣设备</a></p>
+    <h1>{{ device }}的操作审计</h1>
+    <nav aria-label="审计记录类型">
+      {% if queue_log %}
+        <a href="?log=device">设备操作</a> · <span aria-current="page">排队操作</span>
+      {% else %}
+        <span aria-current="page">设备操作</span> · <a href="?log=queue">排队操作</a>
+      {% endif %}
+    </nav>
+    <ul class="account-panel">
+      {% for operation in page %}
+        <li>
+          <p>
+            <time datetime="{{ operation.created_at|date:'c' }}">{{ operation.created_at|date:"Y-m-d H:i:s" }}</time>
+            · {{ operation.actor.get_username|default:"系统" }} · {{ operation.get_action_display }}
+            {% if queue_log %}· 排队学生 {{ operation.entry.student.get_username }}{% endif %}
+          </p>
+          <p>
+            {{ operation.get_previous_state_display|default:"—" }} → {{ operation.get_next_state_display }}
+            {% if operation.was_online != operation.is_online %}
+              · {{ operation.was_online|yesno:"在线,下线" }} → {{ operation.is_online|yesno:"在线,下线" }}
+            {% endif %}
+          </p>
+          {% if operation.previous_timing %}
+            <ul>
+              <li>确认窗口 {{ operation.previous_timing.confirm_seconds }} → {{ operation.next_timing.confirm_seconds }} 秒</li>
+              <li>预计占用 {{ operation.previous_timing.expected_usage_seconds }} → {{ operation.next_timing.expected_usage_seconds }} 秒</li>
+              <li>检修保位 {{ operation.previous_timing.maintenance_seconds }} → {{ operation.next_timing.maintenance_seconds }} 秒</li>
+            </ul>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li>暂无操作记录。</li>
+      {% endfor %}
+    </ul>
+    {% if page.has_other_pages %}
+      <nav aria-label="审计记录分页">
+        {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">上一页</a>{% endif %}
+        {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">下一页</a>{% endif %}
+      </nav>
+    {% endif %}
+  </div>
+{% endblock %}

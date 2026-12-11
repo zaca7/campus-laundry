@@ -1,0 +1,44 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}站内通知{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'queues/notifications.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="workspace">
+    <h1>站内通知</h1>
+    <p class="workspace-navigation"><a href="{% url 'inventory:device_list' %}">返回洗衣设备</a></p>
+    <p class="notification-summary">未读 {{ unread_notifications }} 条</p>
+    <ul class="account-panel notification-list" role="list">
+      {% for notice in page %}
+        <li class="notification">
+          <div class="notification-meta">
+            <h2>{{ notice.operation.get_action_display }}</h2>
+            <time datetime="{{ notice.operation.created_at|date:'c' }}">{{ notice.operation.created_at|date:"Y-m-d H:i:s" }}</time>
+            <span>{% if notice.receipt %}已读{% else %}未读{% endif %}</span>
+          </div>
+          <p>{{ notice.message }}</p>
+          {% if not notice.receipt %}
+            <form method="post" action="{% url 'queues:read_notification' notice.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="page" value="{{ page.number }}">
+              <button type="submit" class="button button-outline">标为已读</button>
+            </form>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li>暂无通知。</li>
+      {% endfor %}
+    </ul>
+    {% if page.has_other_pages %}
+      <nav class="notification-pagination" aria-label="通知分页">
+        {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">上一页</a>{% endif %}
+        <span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span>
+        {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">下一页</a>{% endif %}
+      </nav>
+    {% endif %}
+  </div>
+{% endblock %}

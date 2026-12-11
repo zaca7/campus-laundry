@@ -1,0 +1,50 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}{{ room.name }}营业时段{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading" aria-labelledby="room-hours-title">
+      <a href="{% url 'inventory:room_hours_list' %}">返回洗衣房营业时段</a>
+      <h1 id="room-hours-title">{{ room.name }}营业时段</h1>
+      <p>{{ room.building.campus.name }} · {{ room.building.name }}</p>
+    </section>
+    {% for message in messages %}
+      <p class="inventory-feedback {{ message.tags }}" role="status">{{ message }}</p>
+    {% endfor %}
+    <form method="post" class="account-panel room-hours-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <label>{{ form.all_day }} {{ form.all_day.label }}</label>
+      {{ form.all_day.errors }}
+      <div class="form-field">
+        {{ form.opens_at.label_tag }}
+        {{ form.opens_at }}
+        {{ form.opens_at.errors }}
+      </div>
+      <div class="form-field">
+        {{ form.closes_at.label_tag }}
+        {{ form.closes_at }}
+        {{ form.closes_at.errors }}
+      </div>
+      <p class="queue-note">关门时间早于开放时间时，营业延续到次日。时段保存后立即生效，若当前因此停运，将清空候排及已叫号记录。</p>
+      <button class="button button-primary" type="submit">保存营业时段</button>
+    </form>
+    {% if latest_change %}
+      <section class="account-panel" aria-labelledby="latest-hours-change">
+        <h2 id="latest-hours-change">最近修改</h2>
+        <p>{{ latest_change.actor.get_username }} · {{ latest_change.changed_at|date:"Y-m-d H:i:s" }}</p>
+        <p>
+          {% include "inventory/operating_hours.html" with opens_at=latest_change.previous_opens_at closes_at=latest_change.previous_closes_at only %}
+          →
+          {% include "inventory/operating_hours.html" with opens_at=latest_change.opens_at closes_at=latest_change.closes_at only %}
+        </p>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
