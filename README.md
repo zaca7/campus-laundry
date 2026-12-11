@@ -19,6 +19,16 @@ $env:DJANGO_DEBUG = '1'
 
 首次配置本地账号时，在同一 PowerShell 会话执行 `.\.venv\Scripts\python.exe .\src\manage.py createsuperuser` 建立 Django 后台管理员。然后通过 `/admin/` 创建业务账号并为每个账号选一个业务组。迁移已创建 `logistics`（后勤）、`building_manager`（楼栋管理员）和 `student`（学生）。业务角色和 Django 后台权限独立配置。
 
+## 初始化本地演示数据
+
+在项目虚拟环境中，完成迁移并按本地启动步骤配置 Django 环境变量后，设置 `DEMO_LOGISTICS_PASSWORD`、`DEMO_MANAGER_PASSWORD`、`DEMO_STUDENT_PASSWORD` 和 `DEMO_STUDENT2_PASSWORD`。这四项用于创建对应演示账号。
+
+```powershell
+.\.venv\Scripts\python.exe .\src\manage.py seed_demo
+```
+
+命令创建两个楼栋、各一间洗衣房和一台设备。登录账号为 `demo_logistics`、`demo_manager`、`demo_student`、`demo_student2`，对应前述口令。管理员仅获 A 楼授权，两名学生已有排队记录。重复运行保留已有账号口令和排队进度。
+
 ## 排队定时推进
 
 应用迁移后，在使用相同 Django 配置和数据库的定时任务中每分钟运行 `python src/manage.py advance_queues`，处理叫号、过号、使用到期、检修保位到期和停运清队。本地演示可在第二个终端手动运行同一命令。
