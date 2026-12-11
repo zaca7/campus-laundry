@@ -37,3 +37,9 @@
 | 10109、10111、10112 · 信息 | ZAP 识别到现代 Web 页面、登录请求和会话相关响应，共 7 个实例 | 归档为覆盖记录，无整改项 |
 
 本地 HTTP 响应中未观察到 HSTS 和 Secure Cookie。[ECS 部署记录](https://github.com/zaca7/campus-laundry/blob/0ee0c35c5fac19e77c220c6053c6eab8252db077/release/ecs/record-2026-12-10.md)记载其运行版本 `df32418` 验证过 HSTS 与 Secure Cookie。上述部署记录与本轮六次本地访问分别归档。#35 的完整验收结论仍待补齐。
+
+## CSP 整改回归
+
+应用中间件为账号、设备及排队模块的 HTML 响应设置 CSP。策略允许同源脚本和样式，以及登录页所用的 `data:` 图片。表单提交限同源，禁止页面被框架嵌入，禁用插件及 `base` URL 重定义。
+
+[Django 回归测试](test_content_security_policy.py)覆盖登录、学生工作台、设备列表和通知页，核对四个页面的状态码及安全响应头。ECS 实际入口部署后仍需核对 CSP 和 Server 响应头。
