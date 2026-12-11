@@ -1,5 +1,5 @@
 @startuml
-title 设备台账与操作记录 · inventory 0001–0002
+title 设备台账与操作记录 · inventory 0001–0005
 hide methods
 hide circle
 skinparam shadowing false
@@ -33,6 +33,7 @@ class LaundryRoom {
   name : CharField[100]
   opens_at : TimeField? = 06:00
   closes_at : TimeField? = 23:00
+  hours_changed_at : DateTimeField?
   created_at : DateTimeField
   updated_at : DateTimeField
 }
@@ -57,16 +58,28 @@ class BuildingManagerAssignment {
   building : ForeignKey
   created_at : DateTimeField
 }
-class DeviceOperation <<0002>> {
+class DeviceOperation {
   id : BigAutoField «PK»
   device : ForeignKey
-  actor : ForeignKey
+  actor : ForeignKey?
   action : CharField[16]
-  previous_state : CharField[16]
+  previous_state : CharField[16] «blank»
   next_state : CharField[16]
   was_online : BooleanField
   is_online : BooleanField
+  previous_timing : JSONField?
+  next_timing : JSONField?
   created_at : DateTimeField
+}
+class RoomHoursChange {
+  id : BigAutoField «PK»
+  room : ForeignKey
+  actor : ForeignKey
+  previous_opens_at : TimeField?
+  previous_closes_at : TimeField?
+  opens_at : TimeField?
+  closes_at : TimeField?
+  changed_at : DateTimeField
 }
 class "AUTH_USER_MODEL" as User <<Django>>
 Campus "1" -right- "0..*" Building
@@ -75,7 +88,9 @@ LaundryRoom "1" -- "0..*" Device
 Building "1" -right- "0..*" BuildingManagerAssignment
 User "1" -- "0..*" BuildingManagerAssignment
 Device "1" -right- "0..*" DeviceOperation
-User "1" -- "0..*" DeviceOperation
+User "0..1" -- "0..*" DeviceOperation
+LaundryRoom "1" -- "0..*" RoomHoursChange
+User "1" -- "0..*" RoomHoursChange
 legend left
   组合唯一键　Building(campus, code) · LaundryRoom(building, code)
   　　　　　　BuildingManagerAssignment(user, building)
