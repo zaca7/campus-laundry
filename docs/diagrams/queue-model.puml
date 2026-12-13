@@ -1,5 +1,5 @@
 @startuml
-title 排队资格、操作与通知 · queues 0001–0003
+title 排队资格、操作与通知 · queues 0001–0004
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam classAttributeIconSize 0
@@ -30,6 +30,8 @@ class QueueOperation {
   action : CharField[16]
   previous_state : CharField[16] «blank»
   next_state : CharField[16]
+  previous_device : FK? «transfer»
+  next_device : FK? «transfer»
   created_at : datetime
 }
 class QueueNotification {
@@ -43,6 +45,7 @@ class QueueNotificationReceipt {
 }
 U "1" -- "0..*" QueueEntry : student
 Device "1" -- "0..*" QueueEntry : device
+Device "1" -- "0..*" QueueOperation : previous_device / next_device
 U "0..1" -- "0..*" QueueOperation : actor
 QueueEntry "1" -right- "0..*" QueueOperation
 QueueOperation "1" -- "0..1" QueueNotification

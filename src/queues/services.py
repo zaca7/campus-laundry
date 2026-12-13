@@ -5,13 +5,16 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from accounts.roles import Role, get_role
-from inventory.models import Device, DeviceAction, DeviceState
+from inventory.models import BuildingManagerAssignment, Device, DeviceAction, DeviceState
 
 from .models import QueueAction, QueueEntry, QueueNotification, QueueOperation, QueueState
+
+STAFF_ROLES = (Role.LOGISTICS, Role.BUILDING_MANAGER)
 
 
 def estimated_wait(device, people_ahead):
@@ -161,8 +164,8 @@ def _lock_student_entry(student, entry_id):
     return entry
 
 
-def _transition(entry, action, state, *, actor=None, occurred_at=None, **fields):
-    previous_state = entry.state
+def _transition(entry, action, state, *, actor=None, occurred_at=None, device=None, **fields):
+    previous_state, previous_device_id = entry.state, entry.device_id
     entry.state = state
     deadlines = dict.fromkeys(
         ("call_id", "confirm_by", "use_until", "held_until", "remaining_confirmation")
@@ -170,9 +173,16 @@ def _transition(entry, action, state, *, actor=None, occurred_at=None, **fields)
     deadlines.update(fields)
     for field, value in deadlines.items():
         setattr(entry, field, value)
-    entry.save(update_fields=["state", "updated_at", *deadlines])
+    changed = ["state", "updated_at", *deadlines]
+    if device is not None:
+        entry.device = device
+        changed.append("device")
+    entry.save(update_fields=changed)
     return QueueOperation.objects.create(
         entry=entry, actor=actor, action=action, previous_state=previous_state, next_state=state,
+        # 只有调队改变记录所属设备，其余动作的前后设备留空。
+        previous_device_id=previous_device_id if device is not None else None,
+        next_device_id=device.pk if device is not None else None,
         created_at=occurred_at if occurred_at is not None else timezone.now(),
     )
 
@@ -213,11 +223,14 @@ def clear_closed_queue(device, now, *, closing_now=False):
         if room.hours_changed_at is not None and closed_at <= room.hours_changed_at:
             return
 
-        # 关门时仍在检修保位的记录，从恢复之时起重新计入候排。
-        resumed_after_close = QueueOperation.objects.filter(
-            entry_id=OuterRef("pk"), action=QueueAction.RESUME, created_at__gte=closed_at
+        # 关门时仍在检修保位的记录，从恢复之时起重新计入候排。开门后调入的记录同理：
+        # 它保留最初的创建时间，但进入本洗衣房发生在关门之后。
+        rejoined_after_close = QueueOperation.objects.filter(
+            entry_id=OuterRef("pk"),
+            action__in=(QueueAction.RESUME, QueueAction.TRANSFER),
+            created_at__gte=closed_at,
         )
-        entries = entries.filter(created_at__lt=closed_at).filter(~Exists(resumed_after_close))
+        entries = entries.filter(created_at__lt=closed_at).filter(~Exists(rejoined_after_close))
     for entry in entries:
         operation = _transition(
             entry, QueueAction.ROOM_CLOSED, QueueState.CANCELLED, occurred_at=now
@@ -341,3 +354,78 @@ def release_occupancy(device, actor):
     entry = device.queue_entries.filter(state=QueueState.IN_USE).first()
     if entry is not None:
         _transition(entry, QueueAction.RELEASE, QueueState.COMPLETED, actor=actor)
+
+
+def transfer_queue(operator, entry_id, target_device_id):
+    """人工调队：把等待中的记录排到目标设备队尾。FR-09 / SEC-REQ-03、11 / T-06。
+
+    仅处理等待中的记录。到号、使用中持有设备资格，检修保位按原序等待恢复，均不调。
+    目标须满足入队条件（在线、营业中、可排队状态、队列未满）。成功返回 None，
+    记录不合条件时返回原因，越权抛出 403 且不写入任何数据。
+    """
+    role = get_role(operator)
+    if role not in STAFF_ROLES:
+        raise PermissionDenied
+
+    with transaction.atomic():
+        reference = get_object_or_404(
+            QueueEntry.objects.only("student_id", "device_id"), pk=entry_id
+        )
+        # 与入队、取消、确认一致，先锁学生再锁设备。调队是唯一改写记录所属设备的动作，
+        # 与该学生的其他操作按同一把学生锁串行，它们在锁下读到的所属设备不会中途失效。
+        get_user_model().objects.select_for_update().get(pk=reference.student_id)
+        # 两台设备按主键顺序加锁，对向调队不会互相等待。
+        devices = {
+            device.pk: device
+            for device in Device.objects.select_for_update()
+            .filter(pk__in=(reference.device_id, target_device_id))
+            .order_by("pk")
+        }
+        source, target = devices[reference.device_id], devices.get(target_device_id)
+        if target is None:
+            if role == Role.LOGISTICS:
+                raise Http404
+            raise PermissionDenied
+        if role == Role.BUILDING_MANAGER:
+            # 管理员只能在本楼调队：调出与调入两端的设备须同时属于授权楼栋。
+            buildings = {source.room.building_id, target.room.building_id}
+            assigned = set(
+                BuildingManagerAssignment.objects.select_for_update()
+                .filter(user=operator, building_id__in=buildings)
+                .values_list("building_id", flat=True)
+            )
+            if not buildings <= assigned:
+                raise PermissionDenied
+
+        entry = get_object_or_404(QueueEntry.objects.select_for_update(), pk=entry_id)
+        if entry.device_id != reference.device_id:
+            # 加锁前读到的原设备已过时：记录刚被另一次调队移走，不基于旧设备继续处理。
+            return "这条记录刚被调队，请刷新后重试。"
+        if entry.device_id == target.pk:
+            return "这条记录已在该设备排队。"
+        now = timezone.now()
+        # 与取消一致：先结算原设备的到期记录，记录若已被清队则不再调队。
+        _settle_waiting_queue(source, now)
+        entry.refresh_from_db(fields=["state"])
+        if entry.state != QueueState.WAITING:
+            return "这条记录已不在等待状态，不能调队。"
+
+        _settle_waiting_queue(target, now)
+        queued = target.queue_entries.filter(state__in=QueueEntry.QUEUED_STATES)
+        reason = "设备已下线。" if not target.is_online else join_block_reason(
+            target, queued.count(), timezone.localtime(now)
+        )
+        if reason:
+            return f"不能调入 {target.asset_tag} · {target.name}：{reason}"
+
+        # 排到目标队尾，不携带原设备的排位与剩余确认时间。
+        tail = _tail_time(queued)
+        operation = _transition(
+            entry, QueueAction.TRANSFER, QueueState.WAITING, actor=operator, device=target,
+            queued_at=_after_tail(now, tail) if tail is not None else now,
+        )
+        _notify(
+            target, operation,
+            f"工作人员已将你的排队从 {source.asset_tag} · {source.name} 调至本设备，"
+            f"当前排位第 {people_ahead(entry) + 1} 位。请到上述地点排队并留意叫号。"
+        )

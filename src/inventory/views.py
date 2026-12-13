@@ -15,7 +15,15 @@ from queues.models import QueueEntry, QueueNotification, QueueOperation, QueueSt
 from queues.services import estimated_wait, join_block_reason, operating_window, people_ahead
 
 from .forms import DeviceCreateForm, DeviceFilterForm, QueueTimingForm, RoomHoursForm
-from .models import Building, Device, DeviceAction, DeviceOperation, DeviceState, LaundryRoom
+from .models import (
+    Building,
+    BuildingManagerAssignment,
+    Device,
+    DeviceAction,
+    DeviceOperation,
+    DeviceState,
+    LaundryRoom,
+)
 from .services import (
     available_device_actions,
     managed_device,
@@ -164,18 +172,85 @@ def device_operation(request, device_id, operation):
 
 @login_required
 @require_safe
+def device_queue(request, device_id):
+    role = get_role(request.user)
+    device = managed_device(request.user, role, device_id)
+    entries = list(
+        device.queue_entries.filter(state=QueueState.WAITING)
+        .select_related("student").order_by("queued_at", "pk")
+    )
+    for position, entry in enumerate(entries, start=1):
+        entry.position = position
+        entry.estimate = estimated_wait(device, position - 1)
+    return render(request, "inventory/device_queue.html", {
+        "device": device, "entries": entries,
+        "targets": transfer_targets(device, request.user, role),
+    })
+
+
+def transfer_targets(device, user, role):
+    """当前可调入的设备，与入队同一口径；提交时由服务端在锁内重新核对。"""
+    targets = (
+        Device.objects.filter(is_online=True).exclude(pk=device.pk)
+        .select_related("room__building__campus")
+        .annotate(queue_size=Count(
+            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.QUEUED_STATES)
+        ))
+        .order_by(
+            "room__building__campus__code", "room__building__code", "room__code", "asset_tag"
+        )
+    )
+    if role == Role.BUILDING_MANAGER:
+        buildings = BuildingManagerAssignment.objects.filter(user=user).values("building_id")
+        targets = targets.filter(room__building_id__in=buildings)
+    local_now = timezone.localtime()
+    return [
+        {
+            "pk": target.pk,
+            "label": (
+                f"{target.asset_tag} · {target.name}"
+                f"（{target.room.building.campus.name} · {target.room.building.name} · {target.room.name}）"
+            ),
+        }
+        for target in targets
+        if join_block_reason(target, target.queue_size, local_now) is None
+    ]
+
+
+@login_required
+@require_safe
 def device_audit(request, device_id):
-    device = managed_device(request.user, get_role(request.user), device_id)
+    role = get_role(request.user)
+    device = managed_device(request.user, role, device_id)
     queue_log = request.GET.get("log") == "queue"
     if queue_log:
-        operations = QueueOperation.objects.filter(entry__device=device).select_related(
-            "actor", "entry__student"
+        # 调队后记录归目标设备所有；调出方的设备审计仍要查到这次调队。
+        operations = QueueOperation.objects.filter(
+            Q(entry__device=device) | Q(previous_device=device)
+        ).select_related(
+            "actor", "entry__student", "previous_device__room__building", "next_device__room__building"
         )
     else:
         operations = device.operations.select_related("actor")
     page = Paginator(operations.order_by("-created_at", "-pk"), 25).get_page(
         request.GET.get("page")
     )
+    if queue_log:
+        # 管理员只看本楼：调队另一端的设备不在授权楼栋时，不显示其名称。
+        visible = None
+        if role == Role.BUILDING_MANAGER:
+            visible = set(
+                BuildingManagerAssignment.objects.filter(user=request.user)
+                .values_list("building_id", flat=True)
+            )
+        for operation in page:
+            if operation.previous_device_id or operation.next_device_id:
+                operation.transfer_path = " → ".join(
+                    f"{peer}（{peer.room.building.name} · {peer.room.name}）"
+                    if visible is None or peer.room.building_id in visible
+                    else "其他楼栋设备"
+                    for peer in (operation.previous_device, operation.next_device)
+                )
     return render(
         request, "inventory/device_audit.html",
         {"device": device, "queue_log": queue_log, "page": page},

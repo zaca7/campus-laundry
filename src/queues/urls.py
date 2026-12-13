@@ -10,4 +10,5 @@ urlpatterns = [
     path("notifications/<int:notice_id>/read/", views.read_notification, name="read_notification"),
     path("<uuid:entry_id>/cancel/", views.cancel, name="cancel"),
     path("<uuid:entry_id>/confirm/", views.confirm, name="confirm"),
+    path("<uuid:entry_id>/transfer/", views.transfer, name="transfer"),
 ]
