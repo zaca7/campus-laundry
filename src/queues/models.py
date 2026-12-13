@@ -30,6 +30,7 @@ class QueueAction(models.TextChoices):
     FAULT_TERMINATE = "fault-terminate", "因故障终止使用"
     RELEASE = "release", "腾空结束使用"
     ROOM_CLOSED = "room-closed", "停运清队"
+    TRANSFER = "transfer", "调队"
 
 
 class QueueEntry(models.Model):
@@ -83,6 +84,13 @@ class QueueOperation(models.Model):
     action = models.CharField(max_length=16, choices=QueueAction)
     previous_state = models.CharField(max_length=16, choices=QueueState, blank=True)
     next_state = models.CharField(max_length=16, choices=QueueState)
+    # 仅调队填写。记录所属设备的前后值，调出与调入双方的设备审计页据此查到同一次调队。
+    previous_device = models.ForeignKey(
+        "inventory.Device", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    next_device = models.ForeignKey(
+        "inventory.Device", on_delete=models.PROTECT, null=True, related_name="+"
+    )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
 

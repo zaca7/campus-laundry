@@ -23,6 +23,9 @@
           </p>
           <p>
             {{ operation.get_previous_state_display|default:"—" }} → {{ operation.get_next_state_display }}
+            {% if operation.transfer_path %}
+              · 设备 {{ operation.transfer_path }}
+            {% endif %}
             {% if operation.was_online != operation.is_online %}
               · {{ operation.was_online|yesno:"在线,下线" }} → {{ operation.is_online|yesno:"在线,下线" }}
             {% endif %}

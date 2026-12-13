@@ -224,3 +224,32 @@
   justify-self: start;
   margin-block-start: 0;
 }
+
+.queue-transfer {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 0;
+}
+
+.queue-transfer li {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.queue-transfer form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.queue-transfer select {
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--field-line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}

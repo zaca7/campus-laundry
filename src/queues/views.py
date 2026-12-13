@@ -9,8 +9,9 @@ from django.views.decorators.http import require_POST, require_safe
 from accounts.roles import Role, get_role
 from inventory.views import redirect_to_device_list
 
+from .forms import TransferForm
 from .models import QueueNotification, QueueNotificationReceipt
-from .services import cancel_queue, confirm_queue, join_queue
+from .services import cancel_queue, confirm_queue, join_queue, transfer_queue
 
 
 @login_required
@@ -41,6 +42,21 @@ def confirm(request, entry_id):
         messages.success(request, "已确认使用。")
     else:
         messages.warning(request, "本次叫号已失效或设备当前不可用，请查看排队状态。")
+    return redirect_to_device_list(request)
+
+
+@login_required
+@require_POST
+def transfer(request, entry_id):
+    form = TransferForm(request.POST)
+    if form.is_valid():
+        reason = transfer_queue(request.user, entry_id, form.cleaned_data["target_device"])
+    else:
+        reason = "请选择要调入的设备。"
+    if reason:
+        messages.warning(request, reason)
+    else:
+        messages.success(request, "已调队，该记录排入目标设备的队尾，学生已收到通知。")
     return redirect_to_device_list(request)
 
 
