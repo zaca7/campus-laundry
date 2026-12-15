@@ -9,3 +9,5 @@ __pycache__/
 db.sqlite3
 db.sqlite3-*
 ~$*
+release/中期交流/preview/
+.qoder-office-pptx-locks/
