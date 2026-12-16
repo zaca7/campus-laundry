@@ -6,7 +6,7 @@
   <div class="workspace">
     <p><a href="{% url 'inventory:device_list' %}{% querystring %}">返回洗衣设备</a></p>
     <h1>{{ device }}的排队时限</h1>
-    <p>时限用于后续叫号、使用确认和报修。</p>
+    <p>时限与队列上限用于后续叫号、使用确认、报修和入队。</p>
     <form method="post" class="account-panel">
       {% csrf_token %}
       {{ form.non_field_errors }}

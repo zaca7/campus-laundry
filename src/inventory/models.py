@@ -207,3 +207,49 @@ class DeviceOperation(models.Model):
     previous_timing = models.JSONField(null=True)
     next_timing = models.JSONField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class DeviceDefaults(models.Model):
+    """全局默认排队参数（单例），仅用于之后新登记的设备。"""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    confirm_seconds = models.PositiveIntegerField(
+        default=600, validators=[MinValueValidator(1)]
+    )
+    expected_usage_seconds = models.PositiveIntegerField(
+        default=1800, validators=[MinValueValidator(1)]
+    )
+    maintenance_seconds = models.PositiveIntegerField(
+        default=21600, validators=[MinValueValidator(1)]
+    )
+    queue_limit = models.PositiveSmallIntegerField(
+        default=15, validators=[MinValueValidator(1)]
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1), name="ck_device_defaults_singleton"),
+            models.CheckConstraint(
+                condition=Q(
+                    confirm_seconds__gt=0,
+                    expected_usage_seconds__gt=0,
+                    maintenance_seconds__gt=0,
+                    queue_limit__gt=0,
+                ),
+                name="ck_device_defaults_positive",
+            ),
+        ]
+
+
+class DeviceDefaultsChange(models.Model):
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    previous_confirm_seconds = models.PositiveIntegerField()
+    confirm_seconds = models.PositiveIntegerField()
+    previous_expected_usage_seconds = models.PositiveIntegerField()
+    expected_usage_seconds = models.PositiveIntegerField()
+    previous_maintenance_seconds = models.PositiveIntegerField()
+    maintenance_seconds = models.PositiveIntegerField()
+    previous_queue_limit = models.PositiveSmallIntegerField()
+    queue_limit = models.PositiveSmallIntegerField()
+    changed_at = models.DateTimeField()

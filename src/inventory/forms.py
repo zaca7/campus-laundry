@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 
 from accounts.roles import Role
 
-from .models import Building, Device, LaundryRoom
+from .models import Building, Device, DeviceDefaults, LaundryRoom
 
 
 class BuildingChoiceField(forms.ModelChoiceField):
@@ -82,11 +82,34 @@ class ManagerAssignmentForm(forms.Form):
 class QueueTimingForm(forms.ModelForm):
     class Meta:
         model = Device
-        fields = ("confirm_seconds", "expected_usage_seconds", "maintenance_seconds")
+        fields = (
+            "confirm_seconds",
+            "expected_usage_seconds",
+            "maintenance_seconds",
+            "queue_limit",
+        )
         labels = {
             "confirm_seconds": "确认窗口（秒）",
             "expected_usage_seconds": "预计占用（秒）",
             "maintenance_seconds": "检修保位（秒）",
+            "queue_limit": "队列上限（人）",
+        }
+
+
+class DeviceDefaultsForm(forms.ModelForm):
+    class Meta:
+        model = DeviceDefaults
+        fields = (
+            "confirm_seconds",
+            "expected_usage_seconds",
+            "maintenance_seconds",
+            "queue_limit",
+        )
+        labels = {
+            "confirm_seconds": "默认确认窗口（秒）",
+            "expected_usage_seconds": "默认预计占用（秒）",
+            "maintenance_seconds": "默认检修保位（秒）",
+            "queue_limit": "默认队列上限（人）",
         }
 
 

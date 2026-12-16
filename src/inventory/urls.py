@@ -7,6 +7,7 @@ app_name = "inventory"
 urlpatterns = [
     path("", views.device_list, name="device_list"),
     path("new/", views.device_create, name="device_create"),
+    path("defaults/", views.device_defaults, name="device_defaults"),
     path("managers/", views.manager_assignments, name="manager_assignments"),
     path(
         "managers/<int:assignment_id>/remove/",

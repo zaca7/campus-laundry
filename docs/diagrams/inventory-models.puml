@@ -1,5 +1,5 @@
 @startuml
-title 设备台账与操作记录 · inventory 0001–0005
+title 设备台账与操作记录 · inventory 0001–0006
 hide methods
 hide circle
 skinparam shadowing false
@@ -81,6 +81,27 @@ class RoomHoursChange {
   closes_at : TimeField?
   changed_at : DateTimeField
 }
+class DeviceDefaults {
+  id : PositiveSmallIntegerField «PK» = 1
+  confirm_seconds : PositiveIntegerField = 600
+  expected_usage_seconds : PositiveIntegerField = 1800
+  maintenance_seconds : PositiveIntegerField = 21600
+  queue_limit : PositiveSmallIntegerField = 15
+  updated_at : DateTimeField
+}
+class DeviceDefaultsChange {
+  id : BigAutoField «PK»
+  actor : ForeignKey
+  previous_confirm_seconds : PositiveIntegerField
+  confirm_seconds : PositiveIntegerField
+  previous_expected_usage_seconds : PositiveIntegerField
+  expected_usage_seconds : PositiveIntegerField
+  previous_maintenance_seconds : PositiveIntegerField
+  maintenance_seconds : PositiveIntegerField
+  previous_queue_limit : PositiveSmallIntegerField
+  queue_limit : PositiveSmallIntegerField
+  changed_at : DateTimeField
+}
 class "AUTH_USER_MODEL" as User <<Django>>
 Campus "1" -right- "0..*" Building
 Building "1" -- "0..*" LaundryRoom
@@ -91,10 +112,12 @@ Device "1" -right- "0..*" DeviceOperation
 User "0..1" -- "0..*" DeviceOperation
 LaundryRoom "1" -- "0..*" RoomHoursChange
 User "1" -- "0..*" RoomHoursChange
+User "1" -- "0..*" DeviceDefaultsChange
 legend left
   组合唯一键　Building(campus, code) · LaundryRoom(building, code)
   　　　　　　BuildingManagerAssignment(user, building)
   CharField[n] 的 n 是字符上限。所有外键均为 PROTECT。
   ? 表示允许 NULL，两项运营时刻同时为空表示全天。
+  DeviceDefaults 为单例（id=1），新登记设备复制其中的默认值。
 endlegend
 @enduml

@@ -16,6 +16,7 @@ from queues.services import estimated_wait, join_block_reason, operating_window,
 
 from .forms import (
     DeviceCreateForm,
+    DeviceDefaultsForm,
     DeviceFilterForm,
     ManagerAssignmentForm,
     QueueTimingForm,
@@ -26,18 +27,22 @@ from .models import (
     BuildingManagerAssignment,
     Device,
     DeviceAction,
+    DeviceDefaultsChange,
     DeviceOperation,
     DeviceState,
     LaundryRoom,
 )
 from .services import (
+    apply_device_defaults,
     assign_building_manager,
     available_device_actions,
+    current_device_defaults,
     managed_device,
     managed_room,
     managed_rooms,
     operate_device,
     remove_building_manager,
+    update_device_defaults,
     update_queue_timing,
     update_room_hours,
 )
@@ -141,7 +146,9 @@ def device_create(request):
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
-                device = form.save()
+                device = form.save(commit=False)
+                apply_device_defaults(device)
+                device.save()
                 DeviceOperation.objects.create(
                     device=device,
                     actor=request.user,
@@ -325,6 +332,28 @@ def queue_timing(request, device_id):
 def room_hours_list(request):
     rooms = managed_rooms(request.user, get_role(request.user))
     return render(request, "inventory/room_hours_list.html", {"rooms": rooms})
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def device_defaults(request):
+    if get_role(request.user) != Role.LOGISTICS:
+        raise PermissionDenied
+    if request.method == "POST":
+        defaults, form = update_device_defaults(request.user, request.POST)
+        if form.is_valid():
+            messages.success(request, "已保存默认参数。")
+            return redirect("inventory:device_defaults")
+    else:
+        defaults = current_device_defaults()
+        form = DeviceDefaultsForm(instance=defaults)
+    changes = (
+        DeviceDefaultsChange.objects.select_related("actor")
+        .order_by("-changed_at", "-pk")[:5]
+    )
+    return render(request, "inventory/device_defaults.html", {
+        "form": form, "defaults": defaults, "changes": changes,
+    })
 
 
 @login_required

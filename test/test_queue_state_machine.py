@@ -364,7 +364,12 @@ class QueueStateMachineTests(TestCase):
 
     def test_manager_timing_changes_apply_to_future_calls(self):
         settings_url = reverse("inventory:queue_timing", args=[self.first.pk])
-        values = {"confirm_seconds": 300, "expected_usage_seconds": 900, "maintenance_seconds": 7200}
+        values = {
+            "confirm_seconds": 300,
+            "expected_usage_seconds": 900,
+            "maintenance_seconds": 7200,
+            "queue_limit": 20,
+        }
         with at(self.start):
             entry = self.join(self.student)
             next_entry = self.join(self.other)

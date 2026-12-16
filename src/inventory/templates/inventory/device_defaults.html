@@ -1,0 +1,52 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}全局默认参数{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading" aria-labelledby="defaults-title">
+      <a href="{% url 'inventory:device_list' %}">返回洗衣设备</a>
+      <h1 id="defaults-title">全局默认排队参数</h1>
+      <p>后勤登记新设备时以此处数值作为初始配置；修改不会改变已有设备。</p>
+    </section>
+    {% for message in messages %}
+      <p class="inventory-feedback {{ message.tags }}" role="status">{{ message }}</p>
+    {% endfor %}
+    <form method="post" class="account-panel room-hours-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="form-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <p class="queue-note">已有设备由本楼管理员在对应设备的「排队时限」页逐台调整，四项参数均须为正整数。</p>
+      <button class="button button-primary" type="submit">保存默认参数</button>
+    </form>
+    {% if changes %}
+      <section class="account-panel" aria-labelledby="defaults-changes-title">
+        <h2 id="defaults-changes-title">最近修改</h2>
+        <ul>
+          {% for change in changes %}
+            <li>
+              <p>{{ change.actor.get_username }} · {{ change.changed_at|date:"Y-m-d H:i:s" }}</p>
+              <p>
+                确认窗口 {{ change.previous_confirm_seconds }} → {{ change.confirm_seconds }} 秒；
+                预计占用 {{ change.previous_expected_usage_seconds }} → {{ change.expected_usage_seconds }} 秒；
+                检修保位 {{ change.previous_maintenance_seconds }} → {{ change.maintenance_seconds }} 秒；
+                队列上限 {{ change.previous_queue_limit }} → {{ change.queue_limit }} 人
+              </p>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

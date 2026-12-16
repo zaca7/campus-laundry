@@ -16,12 +16,14 @@ from queues.services import (
     suspend_call_for_offline,
 )
 
-from .forms import QueueTimingForm, RoomHoursForm
+from .forms import DeviceDefaultsForm, QueueTimingForm, RoomHoursForm
 from .models import (
     Building,
     BuildingManagerAssignment,
     Device,
     DeviceAction,
+    DeviceDefaults,
+    DeviceDefaultsChange,
     DeviceOperation,
     DeviceState,
     LaundryRoom,
@@ -218,3 +220,39 @@ def remove_building_manager(user, assignment_id):
     if get_role(user) != Role.LOGISTICS:
         raise PermissionDenied
     get_object_or_404(BuildingManagerAssignment, pk=assignment_id).delete()
+
+
+def current_device_defaults():
+    defaults, _ = DeviceDefaults.objects.get_or_create(pk=1)
+    return defaults
+
+
+def apply_device_defaults(device):
+    defaults = current_device_defaults()
+    for field in DeviceDefaultsForm.Meta.fields:
+        setattr(device, field, getattr(defaults, field))
+
+
+@transaction.atomic
+def update_device_defaults(user, data):
+    if get_role(user) != Role.LOGISTICS:
+        raise PermissionDenied
+    defaults, _ = DeviceDefaults.objects.select_for_update().get_or_create(pk=1)
+    fields = DeviceDefaultsForm.Meta.fields
+    previous = {field: getattr(defaults, field) for field in fields}
+    form = DeviceDefaultsForm(data, instance=defaults)
+    if form.is_valid() and form.has_changed():
+        defaults.save(update_fields=[*fields, "updated_at"])
+        DeviceDefaultsChange.objects.create(
+            actor=user,
+            previous_confirm_seconds=previous["confirm_seconds"],
+            confirm_seconds=defaults.confirm_seconds,
+            previous_expected_usage_seconds=previous["expected_usage_seconds"],
+            expected_usage_seconds=defaults.expected_usage_seconds,
+            previous_maintenance_seconds=previous["maintenance_seconds"],
+            maintenance_seconds=defaults.maintenance_seconds,
+            previous_queue_limit=previous["queue_limit"],
+            queue_limit=defaults.queue_limit,
+            changed_at=timezone.now(),
+        )
+    return defaults, form
