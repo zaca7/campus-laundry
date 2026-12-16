@@ -1,15 +1,18 @@
 import os
 import secrets
+from datetime import timedelta
 from pathlib import Path
 from runpy import run_path
 from unittest.mock import patch
 
 from django.conf import settings
-from django.contrib.auth import SESSION_KEY, get_user_model
+from django.contrib.auth import BACKEND_SESSION_KEY, SESSION_KEY, get_user_model
 from django.contrib.auth.models import Group
-from django.test import Client, SimpleTestCase, TestCase
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
+from accounts.models import LoginFailureState
 from accounts.roles import Role
 
 
@@ -121,6 +124,55 @@ class AuthenticationTests(TestCase):
         self.assertTemplateUsed(response, "accounts/login.html")
         self.assertTrue(response.context["form"].non_field_errors())
         self.assertNotIn(SESSION_KEY, self.client.session)
+
+    @override_settings(LOGIN_MAX_FAILURES=2, LOGIN_LOCKOUT_SECONDS=600)
+    def test_failed_logins_lock_account_across_clients_until_deadline(self):
+        student = self.users[Role.STUDENT]
+        now = timezone.now()
+        wrong = f"{self.password}x"
+        with patch("accounts.backends.timezone.now", return_value=now):
+            invalid = self.sign_in(Client(), Role.STUDENT, password=wrong)
+            with self.assertLogs("accounts.backends", level="WARNING") as audit:
+                with self.captureOnCommitCallbacks(execute=True):
+                    self.sign_in(Client(), Role.STUDENT, password=wrong)
+        state = LoginFailureState.objects.get(user=student)
+        self.assertEqual(state.failure_count, 2)
+        self.assertEqual(state.locked_until, now + timedelta(minutes=10))
+        self.assertIn(f"user_id={student.pk}", audit.output[0])
+        self.assertNotIn(wrong, audit.output[0])
+
+        with patch("accounts.backends.timezone.now", return_value=now + timedelta(minutes=9)):
+            locked = self.sign_in(self.client, Role.STUDENT)
+            self.assertEqual(list(locked.context["form"].non_field_errors()), list(invalid.context["form"].non_field_errors()))
+            self.assertNotIn(SESSION_KEY, self.client.session)
+            self.sign_in(Client(), Role.LOGISTICS)
+        state.refresh_from_db()
+        self.assertEqual(state.locked_until, now + timedelta(minutes=10))
+
+        with patch("accounts.backends.timezone.now", return_value=state.locked_until):
+            self.sign_in(self.client, Role.STUDENT)
+        self.assertEqual(self.client.session[SESSION_KEY], str(student.pk))
+        self.assertFalse(LoginFailureState.objects.filter(user=student).exists())
+
+    @override_settings(LOGIN_MAX_FAILURES=2)
+    def test_successful_login_resets_consecutive_failures(self):
+        student = self.users[Role.STUDENT]
+        wrong = f"{self.password}x"
+        self.sign_in(Client(), Role.STUDENT, password=wrong)
+        self.sign_in(Client(), Role.STUDENT)
+        self.assertFalse(LoginFailureState.objects.filter(user=student).exists())
+        self.sign_in(Client(), Role.STUDENT, password=wrong)
+        state = LoginFailureState.objects.get(user=student)
+        self.assertEqual(state.failure_count, 1)
+        self.assertIsNone(state.locked_until)
+
+    def test_session_from_previous_backend_still_authenticates(self):
+        self.client.force_login(
+            self.users[Role.STUDENT], backend="django.contrib.auth.backends.ModelBackend"
+        )
+        response = self.client.get(reverse("accounts:student"))
+        self.assertContains(response, "学生工作台")
+        self.assertEqual(self.client.session[BACKEND_SESSION_KEY], "accounts.backends.LoginThrottleBackend")
 
     def test_inactive_account_does_not_create_an_authenticated_session(self):
         # FR-01 / SEC-REQ-01
