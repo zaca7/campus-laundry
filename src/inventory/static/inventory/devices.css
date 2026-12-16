@@ -253,3 +253,50 @@
   color: var(--ink);
   font: inherit;
 }
+
+.assignment-form {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 0;
+}
+
+.assignment-form .form-field {
+  max-inline-size: 28rem;
+}
+
+.assignment-form .button {
+  justify-self: start;
+  margin-block-start: 0;
+}
+
+.assignment-form select {
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--field-line);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.assignment-list {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assignment-list li {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.assignment-list form {
+  margin: 0;
+}

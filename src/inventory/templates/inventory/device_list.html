@@ -28,6 +28,7 @@
       {% if role != "student" %}
         <p class="workspace-navigation">
           {% if role == "logistics" %}<a href="{% url 'inventory:device_create' %}">新增设备</a>{% endif %}
+          {% if role == "logistics" %}<a href="{% url 'inventory:manager_assignments' %}">楼栋授权</a>{% endif %}
           <a href="{% url 'inventory:room_hours_list' %}">设置洗衣房营业时段</a>
         </p>
       {% endif %}

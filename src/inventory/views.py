@@ -14,7 +14,13 @@ from accounts.roles import Role, get_role
 from queues.models import QueueEntry, QueueNotification, QueueOperation, QueueState
 from queues.services import estimated_wait, join_block_reason, operating_window, people_ahead
 
-from .forms import DeviceCreateForm, DeviceFilterForm, QueueTimingForm, RoomHoursForm
+from .forms import (
+    DeviceCreateForm,
+    DeviceFilterForm,
+    ManagerAssignmentForm,
+    QueueTimingForm,
+    RoomHoursForm,
+)
 from .models import (
     Building,
     BuildingManagerAssignment,
@@ -25,11 +31,13 @@ from .models import (
     LaundryRoom,
 )
 from .services import (
+    assign_building_manager,
     available_device_actions,
     managed_device,
     managed_room,
     managed_rooms,
     operate_device,
+    remove_building_manager,
     update_queue_timing,
     update_room_hours,
 )
@@ -153,6 +161,45 @@ def device_create(request):
                 reverse("inventory:device_list", query={"room": device.room_id})
             )
     return render(request, "inventory/device_create.html", {"form": form})
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def manager_assignments(request):
+    if get_role(request.user) != Role.LOGISTICS:
+        raise PermissionDenied
+    if request.method == "POST":
+        form = ManagerAssignmentForm(request.POST)
+        if form.is_valid():
+            _, created = assign_building_manager(
+                request.user,
+                form.cleaned_data["building"].pk,
+                form.cleaned_data["manager"].pk,
+            )
+            if created:
+                messages.success(request, "已绑定楼栋管理员。")
+            else:
+                messages.warning(request, "该管理员已绑定此楼栋。")
+            return redirect("inventory:manager_assignments")
+    else:
+        form = ManagerAssignmentForm()
+    assignments = (
+        BuildingManagerAssignment.objects.select_related("user", "building__campus")
+        .order_by("building__campus__code", "building__code", "user__username")
+    )
+    return render(
+        request,
+        "inventory/manager_assignments.html",
+        {"form": form, "assignments": assignments},
+    )
+
+
+@login_required
+@require_POST
+def manager_assignment_remove(request, assignment_id):
+    remove_building_manager(request.user, assignment_id)
+    messages.success(request, "已解除楼栋授权。")
+    return redirect("inventory:manager_assignments")
 
 
 @login_required

@@ -1,0 +1,55 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}楼栋授权{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading" aria-labelledby="manager-assignments-title">
+      <a href="{% url 'inventory:device_list' %}">返回洗衣设备</a>
+      <h1 id="manager-assignments-title">楼栋授权</h1>
+      <p>为楼栋管理员绑定授权楼栋。绑定后，该管理员可查看并管理授权楼栋内的设备。</p>
+    </section>
+
+    {% for message in messages %}
+      <p class="inventory-feedback {{ message.tags }}" role="status">{{ message }}</p>
+    {% endfor %}
+
+    <form method="post" class="account-panel assignment-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="form-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <button class="button button-primary" type="submit">绑定楼栋</button>
+    </form>
+
+    <section aria-labelledby="assignments-title">
+      <h2 id="assignments-title">已授权管理员</h2>
+      {% if assignments %}
+        <ul class="assignment-list" role="list">
+          {% for assignment in assignments %}
+            <li>
+              <h3>{{ assignment.user.get_username }}</h3>
+              <p>{{ assignment.building.campus.name }} · {{ assignment.building.name }}</p>
+              <form method="post" action="{% url 'inventory:manager_assignment_remove' assignment.pk %}">
+                {% csrf_token %}
+                <button class="button button-outline" type="submit">解除授权</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="inventory-empty">尚未绑定楼栋管理员。</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

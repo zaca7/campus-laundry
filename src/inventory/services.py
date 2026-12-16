@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -17,6 +18,7 @@ from queues.services import (
 
 from .forms import QueueTimingForm, RoomHoursForm
 from .models import (
+    Building,
     BuildingManagerAssignment,
     Device,
     DeviceAction,
@@ -197,3 +199,22 @@ def update_room_hours(user, room_id, data):
         changed_at=now,
     )
     return room, form
+
+
+@transaction.atomic
+def assign_building_manager(user, building_id, manager_id):
+    if get_role(user) != Role.LOGISTICS:
+        raise PermissionDenied
+    building = get_object_or_404(Building, pk=building_id)
+    manager = get_object_or_404(
+        get_user_model().objects.filter(groups__name=Role.BUILDING_MANAGER.value),
+        pk=manager_id,
+    )
+    return BuildingManagerAssignment.objects.get_or_create(user=manager, building=building)
+
+
+@transaction.atomic
+def remove_building_manager(user, assignment_id):
+    if get_role(user) != Role.LOGISTICS:
+        raise PermissionDenied
+    get_object_or_404(BuildingManagerAssignment, pk=assignment_id).delete()

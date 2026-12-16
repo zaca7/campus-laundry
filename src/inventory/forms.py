@@ -1,6 +1,9 @@
 from django import forms
+from django.contrib.auth import get_user_model
 
-from .models import Device, LaundryRoom
+from accounts.roles import Role
+
+from .models import Building, Device, LaundryRoom
 
 
 class BuildingChoiceField(forms.ModelChoiceField):
@@ -59,6 +62,21 @@ class DeviceCreateForm(forms.ModelForm):
         model = Device
         fields = ("room", "asset_tag", "name", "device_type")
         labels = {"asset_tag": "设备编号", "name": "设备名称", "device_type": "设备类型"}
+
+
+class ManagerAssignmentForm(forms.Form):
+    building = BuildingChoiceField(
+        queryset=Building.objects.select_related("campus").order_by("campus__code", "code"),
+        label="楼栋",
+        empty_label="选择楼栋",
+    )
+    manager = forms.ModelChoiceField(
+        queryset=get_user_model().objects.filter(
+            groups__name=Role.BUILDING_MANAGER.value
+        ).order_by("username"),
+        label="楼栋管理员",
+        empty_label="选择楼栋管理员",
+    )
 
 
 class QueueTimingForm(forms.ModelForm):
