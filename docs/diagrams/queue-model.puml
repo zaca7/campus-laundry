@@ -45,7 +45,8 @@ class QueueNotificationReceipt {
 }
 U "1" -- "0..*" QueueEntry : student
 Device "1" -- "0..*" QueueEntry : device
-Device "1" -- "0..*" QueueOperation : previous_device / next_device
+Device "0..1" -- "0..*" QueueOperation : previous_device
+Device "0..1" -- "0..*" QueueOperation : next_device
 U "0..1" -- "0..*" QueueOperation : actor
 QueueEntry "1" -right- "0..*" QueueOperation
 QueueOperation "1" -- "0..1" QueueNotification

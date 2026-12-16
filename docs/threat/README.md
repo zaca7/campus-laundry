@@ -1,30 +1,41 @@
 # 威胁建模报告
 
-评审范围为校园洗衣房 Web 系统，从用户浏览器到 Django 服务、业务数据库及站内通知。模型覆盖首版目标，工作表末列注明每项控制已取得的证据和待验部分。
+[一层 DFD 源码](dfd-level1.puml) · [脚本生成的 183 条候选](threats-candidates.csv) · **[10 条评审结论及验证状态](threats.csv)**
 
-![一层数据流图，箭头标明数据及其控制](dfd-level1.png)
+![浏览器、服务端与数据存储之间的数据流。人工调队见 P9](dfd-level1.png)
 
-[DFD 源码](dfd-level1.puml) · [脚本生成的候选表](threats-candidates.csv) · **[评审工作表：10 条威胁及其测试](threats.csv)**
+## 人工调队如何核对
 
-**验证基线**　代码与字段按 `3e0a867` 核对，本次 SQLite 回归 74 条通过、4 条并发用例跳过。C-01、C-02 和最后名额竞争引用 `0ee0c35` 的本地 MySQL 8.0.46 记录（70 条全部通过）。云上候选版复测由 #19 跟踪。[验收矩阵与实测记录](../../test/全量验收矩阵.md) · [设备与排队数据字典](../设备模型数据字典.md)
+后勤可跨楼调队。楼栋管理员必须同时拥有调出和调入设备所在楼栋的授权。P9 在同一事务中改动排队记录、写入一条调队审计并通知被调队的学生。调出和调入两端可查到同一次操作。
 
-## 图与设计核对
+| 数据流 | 服务端控制 | 威胁与验收 |
+|---|---|---|
+| 后勤、楼栋管理员 → P9，D2 → P9 | POST 和 CSRF 校验。核对角色与两端权限，越权返回 403，记录和设备不变，审计数不增 | T-02、T-08 · S-09 |
+| D3 ↔ P9 | 锁学生和两台设备，先处理到期记录。仅将仍处于 WAITING 的记录移到另一台符合条件的设备队尾，复核时段和容量 | T-07、T-10 · F-29～31、C-03 |
+| P9 → P8 → D5 | 保存操作者、时间、排队记录和原／目标设备。未获授权一端的设备名在审计页隐藏 | T-06、T-02 · F-29、S-09 |
+| P9 → P7 → D4 | 通知绑定调队操作，向本人展示原设备、目标设备和新排位 | T-09 · F-29、F-25 |
 
-| DFD 元素 | 授权边界与数据落点 |
+[调队入口](../../src/queues/views.py) · [调队事务与通知](../../src/queues/services.py) · [设备审计](../../src/inventory/views.py) · [调队测试](../../test/test_queue_transfer.py) · [权限与状态转换](../设备权限与状态转换.md)
+
+## 图与模型核对
+
+| DFD 元素 | 对应数据与边界 |
 |---|---|
-| 外部实体 | 学生操作本人资格；楼栋管理员处理本楼现场及审计；后勤管理全园区资产、授权与审计。三者与 [SRS 用例图](../diagrams/use-cases.svg) 一致。 |
-| P1 / D1 | 三类账号共用 Django User、Group、Session，角色取自服务端。 |
-| P2、P5、P6 / D2 | Campus、Building、LaundryRoom、Device、BuildingManagerAssignment。上架归后勤，现场腾空、检修归授权管理员。 |
-| P3、P4 / D3 | QueueEntry 关联学生与设备。清队、叫号和确认在设备锁内重查资格与时限。 |
-| P7 / D4 | QueueNotification 关联排队操作，收件人取该记录的学生。QueueNotificationReceipt 保存首次已读时间。 |
-| P8 / D5 | DeviceOperation、QueueOperation 分别记录设备与排队动作，设备审计页按授权查询。人工调队经 `transfer_queue` 同事务写入原设备与目标设备，调出与调入双方的审计页均可查，管理员看不到未授权楼栋的设备名称（F-29、S-09）。 |
+| 外部实体 | [用例图](../diagrams/use-cases.svg)中的学生、楼栋管理员、后勤。学生只操作本人资格。 |
+| P1 / D1 | Django User、Group、Session。业务角色取自服务端，LoginAttempt 记录登录尝试。 |
+| P2、P5、P6 / D2 | Campus、Building、LaundryRoom、Device、BuildingManagerAssignment、DeviceDefaults。新登记设备沿用全局默认参数。 |
+| P3、P4、P9 / D3 | QueueEntry 记录学生、设备和当前资格，服务在锁内复核状态和期限。 |
+| P7 / D4 | QueueNotification 关联排队操作，QueueNotificationReceipt 保存首次已读时间。 |
+| P8 / D5 | DeviceOperation、QueueOperation 记录设备与排队动作，RoomHoursChange、DeviceDefaultsChange 记录时段与默认参数变更。调队的两个设备外键仅在调队时填写。 |
 
-[库存类图](../diagrams/inventory-models.svg) · [排队类图](../diagrams/queue-model.svg) · [权限矩阵](../设备权限与状态转换.md) · [模块设计](../SDD.md)
+[设备类图](../diagrams/inventory-models.svg) · [排队类图](../diagrams/queue-model.svg) · [数据字典](../设备模型数据字典.md) · [模块设计](../SDD.md)
 
-## 从候选到评审结论
+## 候选分诊与验证范围
 
-候选按 3 个实体、8 个加工、5 个存储、29 条数据流机械展开，共 156 行。同一数据经过视图、过程、存储时，若触发条件、损害和对策相同则合并；没有首版入口的通用描述不单列。十条保留场景覆盖仿冒、篡改、抵赖、信息泄露、拒绝服务和权限提升六类。等级表示控制生效前的风险，以影响及出现机会定性评估：面向普通账号且可造成身份冒用、越权、他人信息暴露或双重使用权的列高；影响集中在单队列、一次操作或有额外前提的列中。
+3 个外部实体、9 个加工、5 个存储、36 条数据流生成 **183 条候选**。新增 P9 展开 6 条，7 条相关数据流展开 21 条，共增加 27 条。裁去缺少独立业务场景的通用描述，身份仿冒并入 T-01，权限、请求、容量、时段和通知复用上表条目。T-06 补充调出与调入两端的审计依据。保留 T-01～T-10，覆盖 STRIDE 六类。
 
-**评审示例**：M-02 越楼操作 → T-02 权限提升 → SEC-REQ-03 服务端楼栋校验 → `operate_device` → F-05 本楼成功、S-02 跨楼 403；回读设备字段及更新时间无变化，审计记录数不增。[权限代码](../../src/inventory/services.py) · [测试断言](../../test/test_device_views.py) · [执行记录](../../test/设备模型验收记录.md)
+按控制生效前的影响与发生机会评级。身份冒用、越权、他人信息泄露或重复取得使用权列高，单队列受阻、操作无法追溯等列中。历史 TH-01～05 与 T-01～05 对应。
 
-T-01～05 延续旧稿 TH-01～05 的场景。表中“已测”只指所列入口。登录失败限流与留痕已实现（test/test_login_throttle.py）；人工调队及其审计已实现并本地验证（test/test_queue_transfer.py），T-06 转为本地通过。调队入口沿用 T-02 的楼栋校验与 T-06 的同事务留痕，该数据流尚未画入上图，待下一版 DFD 补充后重新展开候选。[需求追踪](../SRS-v2.md) · [验收矩阵](../../test/全量验收矩阵.md)
+**越权示例**　M-02 → T-02 → SEC-REQ-03 → `operate_device` / `transfer_queue` → F-05、S-02、S-09。核对响应和数据库回读结果。[设备权限服务](../../src/inventory/services.py) · [需求追踪](../SRS-v2.md)
+
+本轮基线 `d3c7678`。本地 SQLite 发现 101 条，96 条通过，5 条行锁用例跳过。[#19](https://github.com/zaca7/campus-laundry/issues/19) 记录了 `b084379` 在云上 MySQL 8.0.46 通过 C-01～C-03 的结果（[PR #64](https://github.com/zaca7/campus-laundry/pull/64)）。含 F-32、F-34 的新版待部署复测。[验收矩阵与实测记录](../../test/全量验收矩阵.md)
