@@ -23,6 +23,9 @@
           </p>
           <p>
             {{ operation.get_previous_state_display|default:"—" }} → {{ operation.get_next_state_display }}
+            {% if operation.previous_position %}
+              · 排位第 {{ operation.previous_position }} 位 → 第 {{ operation.next_position }} 位
+            {% endif %}
             {% if operation.was_online != operation.is_online %}
               · {{ operation.was_online|yesno:"在线,下线" }} → {{ operation.is_online|yesno:"在线,下线" }}
             {% endif %}

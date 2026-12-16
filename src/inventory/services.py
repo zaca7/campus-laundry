@@ -9,6 +9,7 @@ from queues.services import (
     advance_locked_queue,
     clear_closed_queue,
     hold_queue_for_maintenance,
+    move_locked_waiting_to_tail,
     operating_window,
     release_occupancy,
     restore_held_queue,
@@ -62,6 +63,12 @@ def managed_device(user, role, device_id, *, lock=False):
     if device is None or not assignments.filter(building_id=device.room.building_id, user=user).exists():
         raise PermissionDenied
     return device
+
+
+@transaction.atomic
+def move_waiting_to_tail(user, device_id, entry_id):
+    device = managed_device(user, get_role(user), device_id, lock=True)
+    return move_locked_waiting_to_tail(device, entry_id, user)
 
 
 @transaction.atomic

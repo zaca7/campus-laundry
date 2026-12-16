@@ -212,6 +212,32 @@ def _settle_waiting_queue(device, now):
     _expire_call(device, now)
 
 
+def move_locked_waiting_to_tail(device, entry_id, actor):
+    entry = get_object_or_404(device.queue_entries, pk=entry_id)
+    if entry.state != QueueState.WAITING:
+        return False
+    now = timezone.now()
+    _settle_waiting_queue(device, now)
+    entry.refresh_from_db(fields=["state", "queued_at"])
+    if entry.state != QueueState.WAITING:
+        return False
+
+    waiting = device.queue_entries.filter(state=QueueState.WAITING)
+    tail = waiting.order_by("-queued_at", "-pk").first()
+    if tail.pk == entry.pk:
+        return False
+
+    previous_position = people_ahead(entry) + 1
+    entry.queued_at = _after_tail(now, tail.queued_at)
+    entry.save(update_fields=["queued_at", "updated_at"])
+    QueueOperation.objects.create(
+        entry=entry, actor=actor, action=QueueAction.MOVE_TO_TAIL,
+        previous_state=entry.state, next_state=entry.state, created_at=now,
+        previous_position=previous_position, next_position=people_ahead(entry) + 1,
+    )
+    return True
+
+
 def clear_closed_queue(device, now, *, closing_now=False):
     """在设备行锁内处理定时关门或改时段导致的即时停运。"""
     local_now = timezone.localtime(now)

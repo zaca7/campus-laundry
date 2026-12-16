@@ -119,6 +119,7 @@
                 {% if role != "student" %}
                   <div class="device-actions">
                     <a href="{% url 'inventory:device_audit' device.pk %}">操作审计</a>
+                    <a href="{% url 'inventory:device_queue' device.pk %}">管理队列</a>
                     {% if role == "building_manager" %}
                       <a href="{% url 'inventory:queue_timing' device.pk %}{% querystring %}">排队时限</a>
                     {% endif %}

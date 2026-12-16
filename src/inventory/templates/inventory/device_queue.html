@@ -1,0 +1,30 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}管理队列{% endblock %}
+
+{% block content %}
+  <div class="workspace">
+    <p><a href="{% url 'inventory:device_list' %}">返回洗衣设备</a></p>
+    <h1>{{ device }}的队列</h1>
+    <p><a href="{% url 'inventory:device_audit' device.pk %}?log=queue">查看排队审计</a></p>
+    {% for message in messages %}
+      <p role="status">{{ message }}</p>
+    {% endfor %}
+    <ol class="account-panel">
+      {% for entry in entries %}
+        <li>
+          <p>{{ entry.student.get_username }} · {{ entry.get_state_display }}</p>
+          {% if entry.pk in movable %}
+            <form action="{% url 'inventory:device_queue_move' device.pk entry.pk %}" method="post">
+              {% csrf_token %}
+              <button type="submit" class="button button-outline"
+                      aria-label="将 {{ entry.student.get_username }} 移至队尾">移至队尾</button>
+            </form>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li>目前无人等候。</li>
+      {% endfor %}
+    </ol>
+  </div>
+{% endblock %}

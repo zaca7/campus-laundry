@@ -21,6 +21,7 @@ from .services import (
     managed_device,
     managed_room,
     managed_rooms,
+    move_waiting_to_tail,
     operate_device,
     update_queue_timing,
     update_room_hours,
@@ -180,6 +181,30 @@ def device_audit(request, device_id):
         request, "inventory/device_audit.html",
         {"device": device, "queue_log": queue_log, "page": page},
     )
+
+
+@login_required
+@require_safe
+def device_queue(request, device_id):
+    device = managed_device(request.user, get_role(request.user), device_id)
+    entries = list(
+        device.queue_entries.filter(state__in=QueueEntry.QUEUED_STATES)
+        .select_related("student").order_by("state", "queued_at", "pk")
+    )
+    waiting = [entry for entry in entries if entry.state == QueueState.WAITING]
+    return render(request, "inventory/device_queue.html", {
+        "device": device, "entries": entries, "movable": {entry.pk for entry in waiting[:-1]},
+    })
+
+
+@login_required
+@require_POST
+def device_queue_move(request, device_id, entry_id):
+    if move_waiting_to_tail(request.user, device_id, entry_id):
+        messages.success(request, "已移至队尾。")
+    else:
+        messages.warning(request, "当前记录无法移至队尾，请查看最新队列。")
+    return redirect("inventory:device_queue", device_id=device_id)
 
 
 @login_required
