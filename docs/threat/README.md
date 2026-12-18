@@ -38,4 +38,7 @@
 
 **越权示例**　M-02 → T-02 → SEC-REQ-03 → `operate_device` / `transfer_queue` → F-05、S-02、S-09。核对响应和数据库回读结果。[设备权限服务](../../src/inventory/services.py) · [需求追踪](../SRS-v2.md)
 
-本轮基线 `d3c7678`。本地 SQLite 发现 101 条，96 条通过，5 条行锁用例跳过。[#19](https://github.com/zaca7/campus-laundry/issues/19) 记录了 `b084379` 在云上 MySQL 8.0.46 通过 C-01～C-03 的结果（[PR #64](https://github.com/zaca7/campus-laundry/pull/64)）。含 F-32、F-34 的新版待部署复测。[验收矩阵与实测记录](../../test/全量验收矩阵.md)
+## 验证版本与范围
+
+- **本地**　`411bd54` 已合入 [安全基线回归](../../test/test_security_baseline.py)。SQLite 发现 116 条，111 条通过，5 条行锁用例跳过。S-10～S-15 及 S-01、S-08 的补充断言见[验收矩阵](../../test/全量验收矩阵.md#2026-12-17-安全基线回归与云上复测)。
+- **云上**　12 月 17 日复测的是 `b084379`，MySQL 8.0.46 上 93 条全部通过，含 C-01～C-03。F-32、F-34 和新增安全基线用例不在这 93 条内。新版复测见 [#19](https://github.com/zaca7/campus-laundry/issues/19)，部署检查和发现见[云上复核记录](../../release/ecs/record-2026-12-17.md)。
