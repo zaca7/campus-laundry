@@ -153,6 +153,26 @@ class QueueNotificationTests(TestCase):
             operation__entry=old, operation__action=QueueAction.ROOM_CLOSED,
         ).exists())
 
+    def test_join_other_device_after_missed_close_releases_student_slot(self):
+        # F-22：即使学生次日改排另一台设备，也要补处理原设备的停运清队。
+        self.configure_closing()
+        with at(self.start.replace(hour=22, minute=51)):
+            old = self.join(self.student)
+
+        reopened = (self.start + timedelta(days=1)).replace(hour=6)
+        with at(reopened):
+            new = self.join(self.student, self.other_device)
+            call_command("advance_queues")
+
+        old.refresh_from_db()
+        new.refresh_from_db()
+        self.assertEqual(old.state, QueueState.CANCELLED)
+        self.assertEqual(new.state, QueueState.CALLED)
+        self.assertEqual(new.device, self.other_device)
+        self.assertEqual(QueueNotification.for_student(self.student).filter(
+            operation__entry=old, operation__action=QueueAction.ROOM_CLOSED,
+        ).count(), 1)
+
     def test_maintenance_hold_spanning_close_resumes_at_original_rank(self):
         self.configure_closing()
         with at(self.start.replace(hour=22, minute=50)):

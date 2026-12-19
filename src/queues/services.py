@@ -77,17 +77,31 @@ def join_queue(student, device_id):
     if get_role(student) != Role.STUDENT:
         raise PermissionDenied
 
+    device_id = Device._meta.pk.to_python(device_id)
     with transaction.atomic():
         # 学生锁串行化跨设备提交。设备锁与运维共用，串行化队列容量检查。
         get_user_model().objects.select_for_update().get(pk=student.pk)
-        device = get_object_or_404(
-            Device.objects.select_for_update(),
-            pk=device_id,
-            is_online=True,
+        active_entries = QueueEntry.objects.filter(active_student_id=student.pk)
+        previous_device_id = active_entries.filter(state__in=QueueEntry.QUEUED_STATES).values_list(
+            "device_id", flat=True
+        ).first()
+        # 与营业时段更新、人工调队使用相同的设备加锁顺序。
+        devices = (
+            Device.objects.select_for_update()
+            .filter(pk__in=(device_id, previous_device_id)).order_by("pk")
         )
+        locked_devices = {device.pk: device for device in devices}
+        device = locked_devices.get(device_id)
+        if device is None or not device.is_online:
+            raise Http404
+
         now = timezone.now()
+        # 停运清队任务漏跑时，换设备入队也先结算旧设备上的候排记录（F-22）。
+        previous_device = locked_devices.get(previous_device_id)
+        if previous_device is not None and previous_device.pk != device.pk:
+            clear_closed_queue(previous_device, now)
         _settle_waiting_queue(device, now)
-        if QueueEntry.objects.filter(active_student_id=student.pk).exists():
+        if active_entries.exists():
             return "你已有一条有效排队记录，可在「我的排队」查看。"
 
         queued = device.queue_entries.filter(state__in=QueueEntry.QUEUED_STATES)
