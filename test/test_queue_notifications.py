@@ -1,9 +1,12 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
+from threading import Barrier
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.core.management import call_command
-from django.test import Client, TestCase
+from django.db import connections
+from django.test import Client, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.urls import reverse
 
 from accounts.roles import Role
@@ -213,3 +216,57 @@ class QueueNotificationTests(TestCase):
             self.assertFalse(entry.operations.filter(action=QueueAction.CALL).exists())
             advance_device_queue(self.device.pk)
         self.assertEqual(QueueNotification.for_student(self.student).count(), 1)
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class MissedCloseSwapConcurrencyTests(TransactionTestCase):
+    start = datetime(2026, 12, 10, 9, tzinfo=ZoneInfo("Asia/Shanghai"))
+
+    def race(self, operations):
+        barrier = Barrier(len(operations), timeout=10)
+
+        def execute(operation):
+            try:
+                barrier.wait()
+                return operation()
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=len(operations)) as executor:
+            return list(executor.map(execute, operations, timeout=20))
+
+    def test_opposite_cross_device_swaps_after_missed_close_admit_both(self):
+        # F-22 补充：停运清队漏跑后，两名学生同时向对方所在的设备换排。
+        # join_queue 此时按主键顺序持有两台设备的行锁，锁序一致则两个事务
+        # 串行成功；若出现死锁，数据库会回滚其中一个事务并在结果中抛出异常。
+        first, second = equipment()
+        room = first.room
+        room.opens_at, room.closes_at = time(6), time(23)
+        room.save(update_fields=["opens_at", "closes_at"])
+        student_a, student_b = account("swap-a"), account("swap-b")
+
+        with at(self.start.replace(hour=22, minute=51)):
+            old_a = QueueEntry.objects.create(student=student_a, device=first)
+            old_b = QueueEntry.objects.create(student=student_b, device=second)
+
+        reopened = (self.start + timedelta(days=1)).replace(hour=6, minute=30)
+        with at(reopened):
+            results = self.race([
+                lambda: join_queue(student_a, second.pk),
+                lambda: join_queue(student_b, first.pk),
+            ])
+
+        self.assertEqual([None, None], results)
+        for student, old, new_device in (
+            (student_a, old_a, second),
+            (student_b, old_b, first),
+        ):
+            old.refresh_from_db()
+            self.assertEqual(old.state, QueueState.CANCELLED)
+            self.assertTrue(QueueNotification.objects.filter(
+                operation__entry=old, operation__action=QueueAction.ROOM_CLOSED,
+            ).exists())
+            new = QueueEntry.objects.get(active_student_id=student.pk)
+            self.assertEqual(new.state, QueueState.WAITING)
+            self.assertEqual(new.device_id, new_device.pk)
+        self.assertEqual(QueueOperation.objects.filter(action=QueueAction.JOIN).count(), 2)
