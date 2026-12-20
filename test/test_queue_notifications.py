@@ -245,9 +245,10 @@ class MissedCloseSwapConcurrencyTests(TransactionTestCase):
         room.save(update_fields=["opens_at", "closes_at"])
         student_a, student_b = account("swap-a"), account("swap-b")
 
-        with at(self.start.replace(hour=22, minute=51)):
-            old_a = QueueEntry.objects.create(student=student_a, device=first)
-            old_b = QueueEntry.objects.create(student=student_b, device=second)
+        # 字段的 default 引用在建表时已捕获，不受 at() 影响，必须显式写入时刻。
+        tail = self.start.replace(hour=22, minute=51)
+        old_a = QueueEntry.objects.create(student=student_a, device=first, created_at=tail, queued_at=tail)
+        old_b = QueueEntry.objects.create(student=student_b, device=second, created_at=tail, queued_at=tail)
 
         reopened = (self.start + timedelta(days=1)).replace(hour=6, minute=30)
         with at(reopened):
