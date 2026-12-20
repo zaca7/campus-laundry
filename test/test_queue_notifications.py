@@ -12,7 +12,7 @@ from django.urls import reverse
 from accounts.roles import Role
 from inventory.models import BuildingManagerAssignment, DeviceAction, DeviceState
 from inventory.services import operate_device
-from queues.models import QueueAction, QueueEntry, QueueNotification, QueueNotificationReceipt, QueueState
+from queues.models import QueueAction, QueueEntry, QueueNotification, QueueNotificationReceipt, QueueOperation, QueueState
 from queues.services import advance_device_queue, confirm_queue, join_queue
 
 from .test_queue import account, equipment
