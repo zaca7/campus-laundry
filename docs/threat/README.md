@@ -40,5 +40,5 @@
 
 ## 验证版本与范围
 
-- **本地**　`411bd54` 已合入 [安全基线回归](../../test/test_security_baseline.py)。SQLite 发现 116 条，111 条通过，5 条行锁用例跳过。S-10～S-15 及 S-01、S-08 的补充断言见[验收矩阵](../../test/全量验收矩阵.md#2026-12-17-安全基线回归与云上复测)。
-- **云上**　12 月 17 日复测的是 `b084379`，MySQL 8.0.46 上 93 条全部通过，含 C-01～C-03。F-32、F-34 和新增安全基线用例不在这 93 条内。新版复测见 [#19](https://github.com/zaca7/campus-laundry/issues/19)，部署检查和发现见[云上复核记录](../../release/ecs/record-2026-12-17.md)。
+- **主分支 `7827d1b`**　新增 [F-22 跨设备入队回归](../../test/test_queue_notifications.py)，对应 P3、T-10。本地 SQLite 发现 117 条，112 条通过，5 条行锁用例跳过。[#71 复测记录](https://github.com/zaca7/campus-laundry/issues/71#issuecomment-7869498511)显示，同一提交在云上隔离 MySQL 8.0.46 通过全部 117 条。
+- **已部署版本 `b084379`**　12 月 17 日的 93 条测试全部通过，未包含上述修复。新版部署后仍须复测 F-22 补充项、F-32、F-34 和 S-10～S-15，见 [#19](https://github.com/zaca7/campus-laundry/issues/19)、[验收矩阵](../../test/全量验收矩阵.md)和[云上复核记录](../../release/ecs/record-2026-12-17.md)。
