@@ -6,6 +6,7 @@ from accounts.roles import Role
 from inventory.models import (
     Building,
     BuildingManagerAssignment,
+    ManagerAssignmentChange,
     Campus,
     Device,
     DeviceState,
@@ -102,6 +103,7 @@ class ManagerAssignmentTests(TestCase):
                 self.assertEqual(client.post(remove_url).status_code, 403)
         self.assertEqual(BuildingManagerAssignment.objects.count(), 1)
 
+        self.assertFalse(ManagerAssignmentChange.objects.exists())
         anonymous = Client()
         self.assertEqual(anonymous.get(self.assignments_url).status_code, 302)
         self.assertEqual(
@@ -128,6 +130,7 @@ class ManagerAssignmentTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn("manager", response.context["form"].errors)
+        self.assertFalse(ManagerAssignmentChange.objects.exists())
         self.assertFalse(BuildingManagerAssignment.objects.exists())
 
         payload = {"building": self.building_a.pk, "manager": self.manager.pk}
@@ -136,6 +139,40 @@ class ManagerAssignmentTests(TestCase):
         response = client.post(self.assignments_url, payload, follow=True)
         self.assertContains(response, "该管理员已绑定此楼栋")
         self.assertEqual(BuildingManagerAssignment.objects.count(), 1)
+
+        self.assertEqual(ManagerAssignmentChange.objects.count(), 1)
+
+    def test_history_survives_removal(self):
+        from django.utils import timezone
+
+        self.client.force_login(self.logistics)
+        start = timezone.now()
+        self.client.post(self.assignments_url, {"building": self.building_a.pk, "manager": self.manager.pk})
+        url = reverse("inventory:manager_assignment_remove", args=[BuildingManagerAssignment.objects.get().pk])
+        response = self.client.post(url, follow=True)
+        self.assertContains(response, "授权历史")
+        self.assertContains(response, "授予 · manager")
+        self.assertContains(response, "解除 · manager")
+        rows = list(response.context["history"])
+        self.assertEqual([row.action for row in rows], ["revoke", "grant"])
+        for row in rows:
+            self.assertTrue(start <= row.created_at <= timezone.now())
+            self.assertEqual((row.operator, row.manager, row.building),
+                             (self.logistics, self.manager, self.building_a))
+
+    def test_audit_failure_rolls_back_both_changes(self):
+        from unittest.mock import patch
+        from inventory.services import assign_building_manager, remove_building_manager
+
+        with patch.object(ManagerAssignmentChange.objects, "create", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                assign_building_manager(self.logistics, self.building_a.pk, self.manager.pk)
+            self.assertFalse(BuildingManagerAssignment.objects.exists())
+            assignment = BuildingManagerAssignment.objects.create(user=self.manager, building=self.building_a)
+            with self.assertRaises(RuntimeError):
+                remove_building_manager(self.logistics, assignment.pk)
+            self.assertTrue(BuildingManagerAssignment.objects.filter(pk=assignment.pk).exists())
+            self.assertFalse(ManagerAssignmentChange.objects.exists())
 
     def test_removal_requires_post_csrf_and_existing_assignment(self):
         # SEC-REQ-07

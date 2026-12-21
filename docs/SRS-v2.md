@@ -103,7 +103,7 @@
 - **SEC-REQ-02 · [#58](https://github.com/zaca7/campus-laundry/issues/58)**　沿用同账号连续 5 次失败暂停 10 分钟。自第 5 次失败起计时，期间的拦截只留痕，不累计、不延长。登录成功或到期自动解锁时重置计数，保留审计记录。
   - **[登录专项](../test/test_login_throttle.py)补测**　锁定后 599 秒仍无法登录，满 600 秒时首次失败计为 1 次，随后凭据正确可登录。来源地址核验和限速见 [#56](https://github.com/zaca7/campus-laundry/issues/56)、[#62](https://github.com/zaca7/campus-laundry/issues/62)。
 
-#### 楼栋授权审计（[#59](https://github.com/zaca7/campus-laundry/issues/59)）
+#### 楼栋授权审计（已确认，[#59](https://github.com/zaca7/campus-laundry/issues/59)）
 
 **FR-02、FR-09、SEC-REQ-11 · T-02、T-06**　每次授予或解除楼栋权限时，在同一事务内记录操作者、目标管理员、楼栋、动作、时间和授权前后状态。仅后勤可在授权页查询历史，解除后仍能查到授予和解除记录。
 

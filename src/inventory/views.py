@@ -25,6 +25,7 @@ from .forms import (
 from .models import (
     Building,
     BuildingManagerAssignment,
+    ManagerAssignmentChange,
     Device,
     DeviceAction,
     DeviceDefaultsChange,
@@ -197,7 +198,13 @@ def manager_assignments(request):
     return render(
         request,
         "inventory/manager_assignments.html",
-        {"form": form, "assignments": assignments},
+        {
+            "form": form,
+            "assignments": assignments,
+            "history": ManagerAssignmentChange.objects.select_related(
+                "operator", "manager", "building__campus"
+            ),
+        },
     )
 
 
