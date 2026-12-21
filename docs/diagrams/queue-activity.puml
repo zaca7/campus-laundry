@@ -1,15 +1,30 @@
 @startuml
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
+skinparam ArrowColor #365A57
+skinparam activityBackgroundColor #F4F8F7
+skinparam activityBorderColor #50726E
+skinparam activityDiamondBackgroundColor #FFF4D8
+skinparam activityDiamondBorderColor #99773F
 start
-:学生查看设备、队长、时段;
-if (在线、可入队、营业、未满\n且本人无有效记录？) then (是)
-  :加入队尾，显示本人排位;
+:学生查看排队人数与时段，提交入队请求;
+if (目标设备存在且在线？) then (是)
+  if (在另一台设备等待或已叫号？) then (是)
+    :补做原设备漏掉的停运清队\n取消应清记录，逐人通知;
+  else (否)
+  endif
+  :处理目标设备的停运清队与过号;
 else (否)
-  :提示原因，保留原队列;
+  :返回 404;
   stop
 endif
-:等待轮到队首、设备空闲且可分配\n并有完整确认窗口;
+if (本人无有效记录且目标在营业时段内、\n状态可排、队列未满？) then (是)
+  :加入队尾，进入等待;
+else (否)
+  :提示原因，不新增记录;
+  stop
+endif
+:等待调度：轮到队首、设备可分配\n且剩余营业时间足够确认;
 :通知队首及截止时刻;
 if (本人在截止前有效确认？) then (是)
   :取得使用权;
