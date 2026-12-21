@@ -22,7 +22,7 @@
 | DFD 元素 | 对应数据与边界 |
 |---|---|
 | 外部实体 | [用例图](../diagrams/use-cases.svg)中的学生、楼栋管理员、后勤。学生只操作本人资格。 |
-| P1 / D1 | Django User、Group、Session。业务角色取自服务端，LoginAttempt 记录登录尝试。 |
+| P1 / D1 | Django User、Group、Session。角色由服务端判定，会话按登录时刻到期。LoginAttempt 区分认证结果、触发锁定和锁定期拦截，人工解锁在原事件记录后勤与时间。[登录时序](../diagrams/login-sequence.svg) |
 | P2、P5、P6 / D2 | Campus、Building、LaundryRoom、Device、BuildingManagerAssignment、DeviceDefaults。新登记设备沿用全局默认参数。 |
 | P3、P4、P9 / D3 | QueueEntry 记录学生、设备和当前资格，服务在锁内复核状态和期限。 |
 | P7 / D4 | QueueNotification 关联排队操作，QueueNotificationReceipt 保存首次已读时间。 |
@@ -40,5 +40,6 @@
 
 ## 验证版本与范围
 
-- **主分支 `12ec6b4`**　新增 [F-22 跨设备入队回归与对向换排并发用例](../../test/test_queue_notifications.py)，对应 P3、T-10。本地 SQLite 发现 118 条，112 条通过，6 条行锁用例跳过；2026-12-20 部署后在云上隔离 MySQL 8.0.46 复测，118 条全部通过、0 条跳过，见 [#19](https://github.com/zaca7/campus-laundry/issues/19)、[验收矩阵](../../test/全量验收矩阵.md)和[部署记录](../../release/ecs/record-2026-12-20.md)。
-- **历史部署版本 `b084379`**　12 月 17 日的 93 条测试全部通过，未包含上述修复；该版本已被 `12ec6b4` 取代，F-22 补充项、F-32、F-34 和 S-10～S-15 的目标环境复测已于 12 月 20 日完成，另见[云上复核记录](../../release/ecs/record-2026-12-17.md)。
+- **12 月 21 日本地核对 `49c8121`**　SQLite 发现 128 条，122 条通过，6 条依赖行锁的用例跳过。#76～#80 已合入。登录锁定、绝对时限、楼栋授权审计及参数约束见[验收矩阵](../../test/全量验收矩阵.md)。新版 MySQL 与实际 HTTPS 入口待复核，范围见 [SDD](../SDD.md#部署态安全复核补充提案)。
+- **12 月 20 日部署 `12ec6b4`**　[F-22 跨设备入队与对向换排](../../test/test_queue_notifications.py)对应 P3、T-10。本地 SQLite 发现 118 条，112 条通过，6 条跳过。云上隔离 MySQL 8.0.46 通过 118 条，0 条跳过，见 [#19](https://github.com/zaca7/campus-laundry/issues/19)和[部署记录](../../release/ecs/record-2026-12-20.md)。
+- **历史部署版本 `b084379`**　12 月 17 日的 93 条测试全部通过，该版本已被 `12ec6b4` 取代。F-22 补充项、F-32、F-34 和 S-10～S-15 的原有范围已于 12 月 20 日复测，12 月 17 日证据见[云上复核记录](../../release/ecs/record-2026-12-17.md)。

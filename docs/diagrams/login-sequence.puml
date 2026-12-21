@@ -1,26 +1,66 @@
 @startuml
+title 登录锁定、解锁与会话到期 · accounts 0003
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
+skinparam sequenceGroupBackgroundColor #F0F6F5
+skinparam sequenceGroupBorderColor #547B75
+skinparam sequenceArrowColor #345E59
+skinparam participantBackgroundColor #F0F6F5
+skinparam participantBorderColor #547B75
+hide footbox
 actor "用户" as U
-participant "CSRF 中间件" as C
-participant "LoginView / SignInForm" as V
-participant "Django auth" as A
-database "用户、会话" as DB
-U -> C : POST 表单和 CSRF 令牌
-alt 令牌无效
- C --> U : 403
+participant "请求校验与会话中间件" as M
+participant "账号视图与表单" as V
+participant "Django 认证" as A
+database "账号、LoginAttempt、会话" as DB
+
+== 登录 ==
+U -> M : POST /login/
+alt CSRF 校验失败
+  M --> U : 403
 else 校验通过
- C -> V : 交付请求
- V -> A : 验证凭据
- A -> DB : ORM 读取账号
- A -> A : 校验口令哈希
- alt 认证成功
-  A --> V : 用户
-  V -> A : login，更新会话键
-  A -> DB : 持久化会话
-  V --> U : 重定向，返回会话 Cookie
- else 凭据无效
-  V --> U : 表单错误，无新登录会话
- end
+  M -> V : LoginView / SignInForm
+  V -> DB : 按账号查当前有效锁定
+  alt 仍在锁定期
+    V -> DB : 记拦截，不计次、不延期
+    V --> U : 提示解锁时间，跳过认证
+  else 未锁定
+    V -> A : 验证凭据
+    A -> DB : 读取账号
+    A -> A : 校验口令哈希
+    A --> V : 认证结果
+    alt 凭据无效
+      V -> DB : 记失败，第 5 次连续失败触发 600 秒锁定
+      V --> U : 统一失败提示，不建立登录会话
+    else 认证成功
+      V -> DB : 记成功，重置失败计数
+      V -> A : login，轮换会话键
+      A -> M : 登录信号记录登录时刻
+      M -> DB : 保存会话
+      M --> U : 重定向，返回会话 Cookie
+    end
+  end
+end
+
+== 后勤手动解锁（可选） ==
+U -> M : 提交锁定事件编号
+M -> V : 已登录，POST 与 CSRF 校验通过
+alt 后勤
+  V -> DB : 仅对该次有效锁定写入解锁人和时间
+  V --> U : 重定向至锁定列表
+else 其他角色
+  V --> U : 403
+end
+
+== 访问受保护页面（GET） ==
+U -> M : 请求业务页
+alt 登录起点缺失或已满 7200 秒
+  M -> A : 注销会话
+  M -> V : 以匿名身份继续
+  V --> U : 跳转登录页
+else 会话有效
+  M -> V : 保留原登录起点，交由业务视图鉴权
+  V --> M : 业务响应
+  M --> U : Cache-Control: no-store
 end
 @enduml
