@@ -311,7 +311,8 @@ def save_ledger_entry(user, *, kind, entry_id=None, data):
     if get_role(user) != Role.LOGISTICS:
         raise PermissionDenied
     model, form_class = LEDGER_KINDS[kind]
-    instance = get_object_or_404(model, pk=entry_id) if entry_id else None
+    # 编辑时在读取改前快照之前锁行，避免并发提交共用过期的改前值。
+    instance = get_object_or_404(model.objects.select_for_update(), pk=entry_id) if entry_id else None
     # ModelForm 校验会把清洗后的值写回 instance，快照须在校验前留存
     before = ledger_snapshot(instance) if instance else None
     old_scope = ledger_building_scope(instance) if instance else None

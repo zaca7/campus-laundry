@@ -1,6 +1,12 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import time
+from threading import Barrier
 from unittest.mock import patch
+from uuid import uuid4
 
-from django.test import Client, TestCase
+from django.conf import settings
+from django.db import connections
+from django.test import Client, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.urls import reverse
 
 from accounts.roles import Role
@@ -11,6 +17,8 @@ from inventory.models import (
     LaundryRoom,
     SiteLedgerChange,
 )
+
+from inventory.services import save_ledger_entry
 
 from .test_queue import account, equipment
 
@@ -167,11 +175,114 @@ class SiteLedgerTests(TestCase):
         self.assertEqual(student.get(self.history_url).status_code, 403)
 
     def test_audit_failure_rolls_back(self):
-        from inventory.services import save_ledger_entry
-
         self.client.force_login(self.logistics)
         with patch.object(SiteLedgerChange.objects, "create", side_effect=RuntimeError):
             with self.assertRaises(RuntimeError):
                 self.client.post(self.campus_new, {"code": "WEST", "name": "西校区"})
         self.assertFalse(Campus.objects.filter(code="WEST").exists())
         self.assertFalse(SiteLedgerChange.objects.exists())
+
+    def test_new_room_is_selectable_and_code_is_scoped_to_building(self):
+        # F-35 / S-10
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.logistics)
+        self.assertContains(client.get(self.room_new), "csrfmiddlewaretoken")
+        data = {"building": self.other_building.pk, "code": self.first.room.code, "name": "新房间"}
+        self.assertEqual(client.post(self.room_new, data).status_code, 403)
+        self.assertFalse(LaundryRoom.objects.filter(building=self.other_building).exists())
+        self.assertFalse(SiteLedgerChange.objects.exists())
+        data["csrfmiddlewaretoken"] = client.cookies[settings.CSRF_COOKIE_NAME].value
+        self.assertRedirects(client.post(self.room_new, data), self.list_url)
+        room = LaundryRoom.objects.get(building=self.other_building)
+        self.assertEqual((room.opens_at, room.closes_at), (time(6), time(23)))
+        self.assertContains(client.get(ledger_url("device_create")), f'value="{room.pk}"')
+        duplicate = client.post(self.room_new, data)
+        self.assertTrue(duplicate.context["form"].errors)
+        self.assertEqual(LaundryRoom.objects.filter(building=self.other_building).count(), 1)
+        self.assertEqual(SiteLedgerChange.objects.count(), 1)
+
+    def test_invalid_edit_leaves_parent_and_audit_unchanged(self):
+        self.client.force_login(self.logistics)
+        room = self.first.room
+        url = ledger_url("site_entry_edit", "room", room.pk)
+        data = {"building": self.other_building.pk, "name": "新名称", "code": "NEW"}
+        before = (room.building_id, room.name, room.code)
+        for field, value in (("building", uuid4()), ("code", " "), ("code", "x" * 33),
+                             ("name", ""), ("name", "x" * 101)):
+            with self.subTest(field=field, value=value):
+                response = self.client.post(url, {**data, field: value})
+                self.assertIn(field, response.context["form"].errors)
+                room.refresh_from_db()
+                self.assertEqual((room.building_id, room.name, room.code), before)
+                self.assertFalse(SiteLedgerChange.objects.exists())
+
+    def test_move_rechecks_device_access_and_both_history_sides_after_reassignment(self):
+        # S-17：变更两侧使用不同名称，核对换楼、换授权、撤权后的响应。
+        room = self.first.room
+        timing = ledger_url("queue_timing", self.first.pk)
+        manager = Client()
+        manager.force_login(self.manager)
+        self.assertEqual(manager.get(timing).status_code, 200)
+        self.client.force_login(self.logistics)
+        response = self.client.post(
+            ledger_url("site_entry_edit", "room", room.pk),
+            {"building": self.other_building.pk, "code": "B99", "name": "<乙楼新房间>"},
+        )
+        self.assertRedirects(response, self.list_url)
+        self.assertEqual(manager.get(timing).status_code, 403)
+        page = manager.get(self.history_url)
+        self.assertContains(page, room.name)
+        self.assertNotContains(page, "乙楼新房间")
+        self.assertNotContains(page, "B99")
+        assignment = BuildingManagerAssignment.objects.get(user=self.manager)
+        self.assertEqual(assignment.building_id, room.building_id)
+        assignment.building = self.other_building
+        assignment.save()
+        self.assertEqual(manager.get(timing).status_code, 200)
+        page = manager.get(self.history_url)
+        self.assertContains(page, "&lt;乙楼新房间&gt;")
+        self.assertNotContains(page, room.name)
+        assignment.delete()
+        self.assertNotContains(manager.get(self.history_url), "乙楼新房间")
+
+    def test_failed_audit_restores_room_after_move(self):
+        self.client.force_login(self.logistics)
+        room = self.first.room
+        before = (room.building_id, room.code, room.name)
+        with patch.object(SiteLedgerChange.objects, "create", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    ledger_url("site_entry_edit", "room", room.pk),
+                    {"building": self.other_building.pk, "code": "NEW", "name": "新房间"},
+                )
+        room.refresh_from_db()
+        self.assertEqual((room.building_id, room.code, room.name), before)
+        self.assertFalse(SiteLedgerChange.objects.exists())
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class LedgerConcurrencyTests(TransactionTestCase):
+    def test_concurrent_edits_preserve_snapshot_chain(self):
+        operator = account("ledger-editor", Role.LOGISTICS)
+        campus = Campus.objects.create(code="C", name="原校区")
+        barrier = Barrier(2, timeout=10)
+
+        def edit(name):
+            try:
+                barrier.wait()
+                form = save_ledger_entry(
+                    operator, kind="campus", entry_id=campus.pk,
+                    data={"code": campus.code, "name": name},
+                )
+                return form.is_valid()
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(list(pool.map(edit, ["甲校区", "乙校区"])), [True, True])
+        first, second = SiteLedgerChange.objects.order_by("pk")
+        campus.refresh_from_db()
+        self.assertEqual(first.before["name"], "原校区")
+        self.assertEqual(second.before, first.after)
+        self.assertEqual(second.after["name"], campus.name)
+        self.assertEqual({first.after["name"], second.after["name"]}, {"甲校区", "乙校区"})
