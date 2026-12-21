@@ -12,18 +12,18 @@
 
 ![目标部署拓扑](diagrams/deployment.svg)
 
-本地为 SQLite。目标部署为华为云 HTTPS 入口、Django 5.2 应用及私网 MySQL 8.0，实际拓扑、Cookie 安全标志和生产配置由 #18 验证。[组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
+本地为 SQLite。目标部署为华为云 ECS 单机：Nginx 以 HTTPS 443 终止 TLS，经 Unix socket 转发给 Gunicorn 运行的 Django 5.2 应用，MySQL 8.0 同机仅监听回环。实际拓扑、Cookie 安全标志与生产配置已于 12-15 起多轮部署实测（[部署记录](../release/ecs/record-2026-12-21.md)），部署细节见[部署手册](部署手册.md)。[组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
 
 ### 部署态安全复核补充提案
 
-[#48](https://github.com/zaca7/campus-laundry/issues/48) 复核须注明日期、部署提交、入口与脱敏证据。[12 月 20 日记录](../release/ecs/record-2026-12-20.md)对应 `12ec6b4`。下表后三项按 [#76](https://github.com/zaca7/campus-laundry/pull/76) 的应用代码和 [Nginx 示例](../release/ecs/nginx.conf.example)核对，尚待新版部署验证。
+[#48](https://github.com/zaca7/campus-laundry/issues/48) 复核须注明日期、部署提交、入口与脱敏证据。下表各项已随 12 月 20/21 日的三轮部署（`12ec6b4`、`49c8121`、`28d4f62`）逐项实测复核，结论见 [部署记录](../release/ecs/record-2026-12-21.md)、[ZAP 复扫](../test/ZAP阶段报告.md)与 [部署手册](部署手册.md)第 8 节。
 
-| 项目 | 已有证据或设计 | 部署复核要点 |
+| 项目 | 证据与实现 | 复核结果（12-20/21 实测） |
 |---|---|---|
-| 主机与 SSH（#55、#68） | [公钥登录已复测](https://github.com/zaca7/campus-laundry/issues/55#issuecomment-7869499635)。12 月 20 日已更新系统、启用自动安全更新，重启后复核了 HTTPS、应用与定时器 | 维护后复查仅公钥登录、更新任务及服务状态。#35 的 20020 依据发行版包修订与公告研判，隐藏版本号不代表补丁生效 |
-| 来源与限速（#56、#62） | 单层可信代理以对端地址覆写 `X-Forwarded-For`。应用取最右地址，缺失时用 `REMOTE_ADDR`。示例对 `/login/` 按 IP 限速 10 次/分钟，突发 5 | 入口实测审计来源与对端一致，超限返回 429。确认隐藏版本号，核对全局和站点仅允许 TLS 1.2/1.3 |
-| 管理入口（#57） | [Django 路由](../src/config/urls.py)移除 admin，保留应用与迁移。代理另对 `/admin/` 返回 404 | `/admin/` 与 `/admin/login/` 均为 404。区分代理与应用生成的响应 |
-| 默认错误页（#69、S-15） | [最外层中间件](../src/config/middleware.py)为未匹配路由的 HTML 400、404 补业务 CSP 和 `X-Frame-Options: DENY`，保留已有头 | 核对非法 Host、缺失路径与正常页的状态码、响应头及错误信息，确认无重复策略和敏感信息。[应用层回归](../test/test_content_security_policy.py) |
+| 主机与 SSH（#55、#68） | [公钥登录已复测](https://github.com/zaca7/campus-laundry/issues/55#issuecomment-7869499635)。12 月 20 日已更新系统、启用自动安全更新，重启后复核了 HTTPS、应用与定时器 | 12-20 更新后 279→0 包、自动安全更新启用；12-21 晚 ZAP 复扫 20020 不再出现 |
+| 来源与限速（#56、#62） | 单层可信代理以对端地址覆写 `X-Forwarded-For`。应用取最右地址，缺失时用 `REMOTE_ADDR`。示例对 `/login/` 按 IP 限速 10 次/分钟，突发 5 | 已实测：伪造 XFF 落库为真实出口地址（测试行已删）、`/login/` 连发 12 次 6 个 429、`Server: nginx` 无版本号、TLS 1.1 握手被拒 |
+| 管理入口（#57） | [Django 路由](../src/config/urls.py)移除 admin，保留应用与迁移。代理另对 `/admin/` 返回 404 | 已实测：两层均 404；ZAP 复扫确认 10038 归零（拦截页已补 CSP/XFO/HSTS） |
+| 默认错误页（#69、S-15） | [最外层中间件](../src/config/middleware.py)为未匹配路由的 HTML 400、404 补业务 CSP 和 `X-Frame-Options: DENY`，保留已有头 | 核对非法 Host、缺失路径与正常页的状态码、响应头及错误信息，确认无重复策略和敏感信息；12-21 晚复扫确认错误页 CSP 正常、无新增告警。[应用层回归](../test/test_content_security_policy.py) |
 
 [#35](https://github.com/zaca7/campus-laundry/issues/35) 的实际告警变化以同版本[复扫报告](../test/ZAP阶段报告.md)为准。
 
@@ -90,6 +90,16 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 | T-04、08 非法输入或非本人发起的写入 | 类型与地点校验、ORM 参数绑定、模板自动转义。写入要求 POST、CSRF 和对象授权。 |
 | T-05、07、10 过期、超员或关门竞争 | 事务锁定设备并重查状态、期限、容量。互斥及最后一个名额使用独立 MySQL 连接验收。 |
 | T-06 否认关键操作 | 成功变更与审计同时提交。日志仅记业务标识、动作及结果，查询受角色和楼栋范围限制。人工调队记录操作者、学生记录及原设备与目标设备，调出与调入双方的设备审计均可查。 |
+
+按课程设计框架的五类对策归纳如下，编号互指[威胁工作表](threat/threats.csv)与 SRS 安全需求：
+
+| 对策类别 | 设计与代码落点 | 验证 |
+|---|---|---|
+| 会话管理 | 登录轮换会话键；登录信号记起点、中间件按绝对 2 小时到期注销（#61）；已登录业务响应 `no-store`；改密后旧会话失效 | S-14、[会话测试](../test/test_absolute_session.py) |
+| RBAC 与对象级权限 | 角色（后勤/楼栋管理员/学生）由服务端判定；楼栋管理员按绑定楼栋过滤，调队须两端授权；学生仅本人记录；台账建改仅后勤，台账历史按楼栋隔离可见且逐侧脱敏（#53） | S-02/S-03/S-13、S-17、F-35 |
+| 输入输出处理 | 查询全走 ORM 绑定；模板自动转义 + 严格 CSP 中间件（最外层，含 400/404 兜底）；台账审计以 JSON 快照存储而非拼接 | S-05/S-06/S-12、[CSP 回归](../test/test_content_security_policy.py) |
+| CSRF 策略 | 全部状态变更要求 POST + CSRF；安全基线自动发现未登记路由 | S-07/S-10 |
+| 配置管理 | `DJANGO_SECRET_KEY`、数据库口令、`ALLOWED_HOSTS` 全走环境（`settings_ecs` 强制 DEBUG=0 且 Hosts 非空非通配）；数据库账号最小 DML、迁移 DDL 临时授/收；部署态基线见[部署手册](部署手册.md)第 8 节 | `check --deploy` 0 告警、12-17/12-21 基线复核 |
 
 每条风险的 DFD 元素、具体文件或配置、测试编号及完成状态见[威胁工作表](threat/threats.csv)。
 
