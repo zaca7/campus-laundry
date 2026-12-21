@@ -1,0 +1,32 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+{% block title %}场地变更记录{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading">
+      <a href="{% url 'inventory:device_list' %}">返回洗衣设备</a>
+      <h1>场地变更记录</h1>
+    </section>
+    <ul class="assignment-list" role="list">
+      {% for row in records %}
+        <li>
+          <h3>{{ row.action }}{{ row.kind }} · {{ row.time|date:"Y-m-d H:i:s" }}</h3>
+          <p>操作人 {{ row.actor }} · 对象 {{ row.object_id }}</p>
+          {% if row.before %}
+            <p>变更前 {{ row.before.code }} · {{ row.before.name }}{% if row.before.parent %} · 上级 {{ row.before.parent }}{% endif %}</p>
+          {% elif row.action == "编辑" %}<p>从其他楼栋调入</p>{% endif %}
+          {% if row.after %}
+            <p>变更后 {{ row.after.code }} · {{ row.after.name }}{% if row.after.parent %} · 上级 {{ row.after.parent }}{% endif %}</p>
+          {% else %}<p>已调出本楼</p>{% endif %}
+        </li>
+      {% empty %}<li>暂无可查看的变更记录。</li>{% endfor %}
+    </ul>
+    <nav class="workspace-navigation">
+      {% if previous %}<a href="?page={{ previous }}">上一页</a>{% endif %}
+      {% if next %}<a href="?page={{ next }}">下一页</a>{% endif %}
+    </nav>
+  </div>
+{% endblock %}

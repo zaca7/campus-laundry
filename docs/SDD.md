@@ -41,6 +41,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 | 模块 | 入口、职责与当前边界 |
 |---|---|
 | 账号 | `accounts:login/logout` 建立或注销会话。角色入口通过 `get_role` 判定，恰有一个业务角色才可进入相应工作台。[路由](../src/accounts/urls.py) · [角色](../src/accounts/roles.py) |
+| 场地台账 | 后勤通过 `inventory:sites` 维护园区、楼栋和洗衣房。`site_create` 和 `site_edit` 校验代码、名称及归属，保存时写入 SiteChange。`site_history` 依当前授权分别过滤前后快照。[视图](../src/site_ledger/views.py) · [审计模型](../src/site_ledger/models.py) |
 | 设备 | `inventory:device_list` 按角色筛选。`device_operation` 通过 `operate_device` 锁设备、核验楼栋、改变状态并写审计。后勤通过 `device_create` 登记设备并写审计（新设备沿用全局默认排队参数），通过 `device_defaults` 维护全局默认值，通过 `manager_assignments` 绑定或解除楼栋管理员。本楼管理员通过 `queue_timing` 调整单机四项参数。[视图](../src/inventory/views.py) · [服务](../src/inventory/services.py) |
 | 排队 | `queues:join/cancel` 接收 POST。入队按下述顺序处理。取消仅处理本人 WAITING。`queues:transfer` 供后勤与楼栋管理员把等待中的记录排到目标设备队尾：先锁学生，再按主键顺序锁两台设备，核验两端的楼栋授权，结算到期记录后按入队条件复核目标，同事务写入调队操作与通知。[路由](../src/queues/urls.py) · [服务](../src/queues/services.py) |
 | 调度与通知 | `queues` 处理叫号、确认、检修、腾空、尾窗和关门清队。通知按排队操作去重，通过记录归属限定读者。[服务](../src/queues/services.py) · [视图](../src/queues/views.py) |
@@ -60,7 +61,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ### 场地台账审计提案
 
-**[#53](https://github.com/zaca7/campus-laundry/issues/53) 待评审，建议首版纳入审计。** 洗衣房改属另一栋楼会改变设备管理权限。仅靠当前归属和更新时间，无法还原谁在何时改了归属。当前尚无园区、楼栋、洗衣房的建改入口和专用审计记录。
+**[#53](https://github.com/zaca7/campus-laundry/issues/53) 按首版纳入审计的提案实现，待组员评审。** 洗衣房改属另一栋楼会改变设备管理权限。仅靠当前归属和更新时间，无法还原谁在何时改了归属。台账只允许新增与编辑，不提供删除。代码在园区全局、楼栋所在园区、洗衣房所在楼栋内分别唯一。
 
 | 场景 | 拟定规则（FR-02、FR-09，SEC-REQ-03、07、11，T-02、06、08） |
 |---|---|
@@ -68,7 +69,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 | 追溯 | 保存操作者 ID、服务端时间、动作、对象类型与 UUID，以及代码、名称、直接上级 UUID 的前后值。新增时前值为空，园区无上级。修改营业时段仍由 `RoomHoursChange` 记录。 |
 | 查询 | 后勤查全部，学生不可查。楼栋管理员只能通过本楼审计查看授权楼栋及其洗衣房的变更。洗衣房换楼时，按当前授权分别核对变更前后的楼栋，隐藏未授权一侧的明细。 |
 
-**F-33 候选验收（未执行）**
+**F-33 验收（本地回归见 [场地台账测试](../test/test_site_ledger.py)）**
 
 - 后勤依次新增园区、楼栋和洗衣房，设备登记可选新建洗衣房，三次新增各有一条记录。
 - 将洗衣房从 A 楼改到 B 楼，后勤按原 UUID 可查一条归属变更记录。仅获 A 楼授权的管理员可查调出记录，不能读取 B 楼明细或继续管理该房。楼栋授权绑定本身不变。

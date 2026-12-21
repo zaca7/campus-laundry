@@ -1,11 +1,17 @@
 from django.urls import path
 
+from site_ledger import views as ledger
+
 from . import views
 
 app_name = "inventory"
 
 urlpatterns = [
     path("", views.device_list, name="device_list"),
+    path("sites/", ledger.sites, name="sites"),
+    path("sites/history/", ledger.history, name="site_history"),
+    path("sites/<str:kind>/new/", ledger.site_form, name="site_create"),
+    path("sites/<str:kind>/<uuid:pk>/", ledger.site_form, name="site_edit"),
     path("new/", views.device_create, name="device_create"),
     path("defaults/", views.device_defaults, name="device_defaults"),
     path("managers/", views.manager_assignments, name="manager_assignments"),

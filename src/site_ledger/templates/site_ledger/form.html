@@ -1,0 +1,27 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+{% block title %}{% if editing %}编辑{% else %}新增{% endif %}{{ label }}{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading">
+      <a href="{% url 'inventory:device_list' %}">返回洗衣设备</a>
+      <h1>{% if editing %}编辑{% else %}新增{% endif %}{{ label }}</h1>
+    </section>
+    {% if label == "洗衣房" %}
+      {% if editing %}<p>更换所属楼栋会同时改变本房设备的管理权限。</p>
+      {% else %}<p>新洗衣房默认每天 06:00 至 23:00 营业，可在营业时段页面调整。</p>{% endif %}
+    {% endif %}
+    <form method="post" class="account-panel assignment-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="form-field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+      {% endfor %}
+      <button class="button button-primary" type="submit">保存</button>
+      <a href="{% url 'inventory:sites' %}">取消</a>
+    </form>
+  </div>
+{% endblock %}

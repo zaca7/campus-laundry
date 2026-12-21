@@ -21,6 +21,7 @@ from inventory.models import (
     LaundryRoom,
     RoomHoursChange,
 )
+from site_ledger.models import SiteChange
 from queues.models import QueueEntry, QueueNotification, QueueOperation
 from queues.services import advance_device_queue, join_queue
 
@@ -32,6 +33,8 @@ DEVICE, ENTRY, ROOM, ASSIGNMENT = uuid4(), uuid4(), uuid4(), 1
 ROUTES = {
     "accounts:home": [], "accounts:login": [], "accounts:logout": [],
     "accounts:logistics": [], "accounts:building_manager": [], "accounts:student": [],
+    "inventory:sites": [], "inventory:site_history": [],
+    "inventory:site_create": ["campus"], "inventory:site_edit": ["room", ROOM],
     "inventory:device_list": [], "inventory:device_create": [], "inventory:device_defaults": [],
     "inventory:manager_assignments": [], "inventory:manager_assignment_remove": [ASSIGNMENT],
     "inventory:room_hours_list": [], "inventory:room_hours": [ROOM],
@@ -43,12 +46,14 @@ ROUTES = {
 # 接受 POST 的路由，以及其中同时以 GET 展示表单的那部分。
 STATE_CHANGING = {
     "accounts:login", "accounts:logout", "inventory:device_create", "inventory:device_defaults",
+    "inventory:site_create", "inventory:site_edit",
     "inventory:manager_assignments", "inventory:manager_assignment_remove", "inventory:queue_timing",
     "inventory:room_hours", "inventory:device_operation", "queues:join", "queues:read_notification",
     "queues:cancel", "queues:confirm", "queues:transfer",
 }
 FORM_PAGES = {
     "accounts:login", "inventory:device_create", "inventory:device_defaults",
+    "inventory:site_create", "inventory:site_edit",
     "inventory:manager_assignments", "inventory:queue_timing", "inventory:room_hours",
 }
 
@@ -102,7 +107,7 @@ class RouteBaselineTests(TestCase):
     def test_form_pages_have_no_write_side_effect_on_get(self):
         # S-10 / SEC-REQ-07：读取操作没有写入副作用
         models = (
-            Device, BuildingManagerAssignment, DeviceOperation, DeviceDefaultsChange, RoomHoursChange,
+            Campus, Building, LaundryRoom, SiteChange, Device, BuildingManagerAssignment, DeviceOperation, DeviceDefaultsChange, RoomHoursChange,
             QueueEntry, QueueOperation, QueueNotification, LoginAttempt,
         )
         self.client.force_login(self.logistics)

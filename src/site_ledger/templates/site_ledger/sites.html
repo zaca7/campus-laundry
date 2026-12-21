@@ -1,0 +1,38 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+{% block title %}场地台账{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading">
+      <a href="{% url 'inventory:device_list' %}">返回洗衣设备</a>
+      <h1>场地台账</h1>
+    </section>
+    <nav class="workspace-navigation">
+      <a href="{% url 'inventory:site_history' %}">场地变更记录</a>
+      <a href="{% url 'inventory:device_create' %}">新增设备</a>
+      <a href="{% url 'inventory:room_hours_list' %}">设置营业时段</a>
+    </nav>
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    {% for kind, label, rows in sections %}
+      <section>
+        <h2>{{ label }}</h2>
+        <a href="{% url 'inventory:site_create' kind %}">新增{{ label }}</a>
+        <ul class="assignment-list" role="list">
+          {% for row in rows %}
+            <li>
+              <h3>{{ row.code }} · {{ row.name }}</h3>
+              {% if kind == "room" %}<p>{{ row.building.campus.code }} {{ row.building.campus.name }} · {{ row.building.code }} {{ row.building.name }}</p>{% endif %}
+              {% if kind == "building" %}<p>{{ row.campus.code }} {{ row.campus.name }}</p>{% endif %}
+              <a href="{% url 'inventory:site_edit' kind row.pk %}">编辑{{ label }}</a>
+            </li>
+          {% empty %}
+            <li>暂无{{ label }}。</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}
