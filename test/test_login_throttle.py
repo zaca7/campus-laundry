@@ -1,15 +1,17 @@
 from datetime import timedelta
+from unittest.mock import patch
 
-from datetime import timedelta
-
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
+from accounts.login_security import lockout_state, record_login_attempt
 from accounts.models import LoginAttempt
 from accounts.roles import Role
-from django.contrib.auth import get_user_model
-from django.test import TestCase
-from django.utils import timezone
+
+from .test_queue import account
 
 
 def login_post(client, url, username, password):
@@ -29,6 +31,44 @@ class LoginThrottleTests(TestCase):
 
     def attempt(self, password):
         return login_post(self.client, self.url, "throttled_student", password)
+
+    def create_lock(self):
+        for _ in range(5):
+            event = record_login_attempt(self.user.username, user=None, source_ip="127.0.0.1", succeeded=False)
+        return event
+
+    def test_expiry_restarts_counter(self):
+        event = self.create_lock()
+        with patch("accounts.login_security.timezone.now", return_value=event.created_at + timedelta(seconds=599)):
+            self.assertTrue(lockout_state(self.user.username)[0])
+        with patch("accounts.login_security.timezone.now", return_value=event.created_at + timedelta(seconds=600)):
+            self.assertFalse(lockout_state(self.user.username)[0])
+            self.attempt("wrong")
+            self.assertFalse(lockout_state(self.user.username)[0])
+            self.assertContains(self.attempt("right-password-123"), "退出登录")
+
+    def test_unlock_access_audit_and_relogin(self):
+        event = self.create_lock()
+        page = reverse("accounts:login_locks")
+        url = reverse("accounts:unlock", args=[event.pk])
+        client = Client(enforce_csrf_checks=True)
+        for role in (Role.STUDENT, Role.BUILDING_MANAGER):
+            self.client.force_login(account("denied-" + role.value, role))
+            self.assertEqual(self.client.get(page).status_code, 403)
+            self.assertEqual(self.client.post(url).status_code, 403)
+        self.client.logout()
+        operator = account("operator", Role.LOGISTICS)
+        client.force_login(operator)
+        self.assertContains(client.get(page), self.user.username)
+        self.assertEqual(client.get(url).status_code, 405)
+        self.assertEqual(client.post(url).status_code, 403)
+        self.assertTrue(lockout_state(self.user.username)[0])
+        self.assertEqual(client.post(url, HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value).status_code, 302)
+        event.refresh_from_db()
+        self.assertEqual(event.unlocked_by, operator)
+        self.assertIsNotNone(event.unlocked_at)
+        self.assertContains(client.get(page), "operator")
+        self.assertContains(self.attempt("right-password-123"), "退出登录")
 
     def test_five_consecutive_failures_lock_correct_password_too(self):
         # S-01 / SEC-REQ-02 / T-01

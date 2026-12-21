@@ -1,8 +1,14 @@
+from datetime import timedelta
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_safe
+from django.utils import timezone
+from django.views.decorators.http import require_POST, require_safe
+
+from .login_security import active_locks, LOCK_WINDOW
+from .models import LoginAttempt
 
 from queues.models import QueueNotification
 
@@ -25,3 +31,27 @@ def dashboard(request: HttpRequest, role: Role) -> HttpResponse:
     if role == Role.STUDENT:
         context["unread_notifications"] = QueueNotification.unread_count(request.user)
     return render(request, "accounts/dashboard.html", context)
+
+
+@login_required
+@require_safe
+def login_locks(request):
+    if get_role(request.user) != Role.LOGISTICS:
+        raise PermissionDenied
+    events = LoginAttempt.objects.filter(
+        triggers_lock=True, created_at__gte=timezone.now() - timedelta(days=1)
+    ).select_related("unlocked_by").order_by("-created_at", "-pk")
+    locks = list(active_locks().order_by("-created_at", "-pk"))
+    for event in locks:
+        event.deadline = event.created_at + LOCK_WINDOW
+    return render(request, "accounts/locks.html", {"locks": locks, "events": events})
+
+
+@login_required
+@require_POST
+def unlock(request, pk):
+    if get_role(request.user) != Role.LOGISTICS:
+        raise PermissionDenied
+    # 只解除页面所示的这一次锁定，重复提交不能覆盖审计人或解除下一轮锁定。
+    active_locks().filter(pk=pk).update(unlocked_by=request.user, unlocked_at=timezone.now())
+    return redirect("accounts:login_locks")

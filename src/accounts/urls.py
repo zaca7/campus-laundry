@@ -8,6 +8,8 @@ from .roles import Role
 app_name = "accounts"
 
 urlpatterns = [
+    path("logistics/locks/", views.login_locks, name="login_locks"),
+    path("logistics/locks/<int:pk>/unlock/", views.unlock, name="unlock"),
     path("", views.home, name="home"),
     path(
         "login/",

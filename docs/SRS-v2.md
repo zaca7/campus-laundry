@@ -102,7 +102,7 @@
 
 - **SEC-REQ-01（已确认） · [#61](https://github.com/zaca7/campus-laundry/issues/61)**　三类角色的会话自登录成功起最多有效 2 小时（7200 秒），访问不续期。退出或到期即失效，不改变排队资格及其期限。工作台、设备、排队、通知及各管理页等已登录业务响应均须包含 `Cache-Control: no-store`。
   - **F-02、S-01 补测**　固定服务器时间，登录后 7199 秒仍可访问，满 7200 秒或主动退出后须重新登录。旧会话不能读取受保护数据或提交业务变更。逐角色核对页面响应头。
-- **SEC-REQ-02 · [#58](https://github.com/zaca7/campus-laundry/issues/58)**　沿用同账号连续 5 次失败暂停 10 分钟。自第 5 次失败起计时，期间的拦截只留痕，不累计、不延长。登录成功或到期自动解锁时重置计数，保留审计记录。
+- **SEC-REQ-02（已确认） · [#58](https://github.com/zaca7/campus-laundry/issues/58)**　沿用同账号连续 5 次失败暂停 10 分钟。自第 5 次失败起计时，期间的拦截只留痕，不累计、不延长。登录成功或到期自动解锁时重置计数，保留审计记录。仅后勤可查询当前锁定与近 24 小时锁定事件，通过带 CSRF 校验的 POST 解锁，记录操作者、账号与时间。按账号锁定仍有被反复触发的风险，组长已接受，配合 #62 入口限速。
   - **[登录专项](../test/test_login_throttle.py)补测**　锁定后 599 秒仍无法登录，满 600 秒时首次失败计为 1 次，随后凭据正确可登录。来源地址核验和限速见 [#56](https://github.com/zaca7/campus-laundry/issues/56)、[#62](https://github.com/zaca7/campus-laundry/issues/62)。
 
 #### 楼栋授权审计（已确认，[#59](https://github.com/zaca7/campus-laundry/issues/59)）

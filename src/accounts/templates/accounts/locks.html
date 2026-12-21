@@ -1,0 +1,23 @@
+{% extends "accounts/base.html" %}
+{% block title %}登录锁定{% endblock %}
+{% block content %}
+  <div class="workspace">
+    <a href="{% url 'accounts:logistics' %}">返回后勤工作台</a>
+    <h1>登录锁定</h1>
+    <h2>当前锁定</h2>
+    {% for event in locks %}
+      <form method="post" action="{% url 'accounts:unlock' event.pk %}">
+        {% csrf_token %}
+        <p>{{ event.username }} · {{ event.source_ip|default:"来源未知" }}</p>
+        <p>{{ event.created_at|date:"m-d H:i:s" }} 至 {{ event.deadline|date:"m-d H:i:s" }}</p>
+        <button class="button button-outline" type="submit">解除锁定</button>
+      </form>
+    {% empty %}<p>暂无生效中的锁定。</p>{% endfor %}
+    <h2>最近 24 小时锁定记录</h2>
+    {% for event in events %}
+      <p>{{ event.created_at|date:"m-d H:i:s" }} · {{ event.username }} · {{ event.source_ip|default:"来源未知" }}
+        {% if event.unlocked_at %} · {{ event.unlocked_by.username }} 于 {{ event.unlocked_at|date:"m-d H:i:s" }} 解锁{% endif %}
+      </p>
+    {% empty %}<p>暂无记录。</p>{% endfor %}
+  </div>
+{% endblock %}
