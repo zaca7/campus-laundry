@@ -213,6 +213,15 @@ class QueueStateMachineTests(TestCase):
             entry.refresh_from_db()
             self.client.post(confirm_url(entry), {"call_id": entry.call_id})
 
+        timing_url = reverse("inventory:queue_timing", args=[self.first.pk])
+        values = {
+            "confirm_seconds": 300, "expected_usage_seconds": 900,
+            "maintenance_seconds": 7200, "queue_limit": 5,
+        }
+        with at(self.start + timedelta(minutes=1)):
+            self.assertEqual(self.manager_client.post(timing_url, values).status_code, 302)
+        entry.refresh_from_db()
+        self.assertEqual(entry.use_until, self.start + timedelta(minutes=30))
         report_url = self.operation_url(DeviceAction.REPORT_FAULT)
         report_at = self.start.replace(hour=20)
         with at(report_at):
@@ -222,7 +231,7 @@ class QueueStateMachineTests(TestCase):
         self.assertEqual(entry.state, QueueState.FAULT_TERMINATED)
         self.assertIsNone(entry.active_student_id)
         self.assertEqual(waiting.state, QueueState.HELD)
-        self.assertEqual(waiting.held_until, report_at + timedelta(hours=6))
+        self.assertEqual(waiting.held_until, report_at + timedelta(hours=2))
         hold_until = waiting.held_until
         self.assertEqual(
             QueueNotification.objects.filter(
@@ -271,6 +280,17 @@ class QueueStateMachineTests(TestCase):
         self.assertIsNone(waiting.remaining_confirmation)
         self.assertIsNone(entry.call_id)
         self.assertEqual(QueueNotification.objects.filter(operation__action=QueueAction.HOLD).count(), 2)
+        previous_deadline = entry.held_until
+        with at(self.start + timedelta(minutes=5)):
+            response = self.manager_client.post(
+                reverse("inventory:queue_timing", args=[self.first.pk]),
+                {"confirm_seconds": 300, "expected_usage_seconds": 900,
+                 "maintenance_seconds": 7200, "queue_limit": 5},
+            )
+            self.assertEqual(response.status_code, 302)
+        entry.refresh_from_db()
+        self.assertEqual(entry.held_until, previous_deadline)
+        self.assertEqual(entry.remaining_confirmation, timedelta(minutes=6))
         restored = self.start + timedelta(hours=4)
         with at(restored):
             self.manager_client.post(self.operation_url(DeviceAction.RESTORE))
