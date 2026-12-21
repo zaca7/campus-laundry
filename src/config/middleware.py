@@ -15,6 +15,13 @@ def business_content_security_policy(get_response):
             and response.get("Content-Type", "").startswith("text/html")
         ):
             response.setdefault("Content-Security-Policy", BUSINESS_CONTENT_SECURITY_POLICY)
+        elif (
+            match is None
+            and response.status_code in (400, 404)
+            and response.get("Content-Type", "").partition(";")[0] == "text/html"
+        ):
+            response.setdefault("Content-Security-Policy", BUSINESS_CONTENT_SECURITY_POLICY)
+            response.setdefault("X-Frame-Options", "DENY")
         return response
 
     return middleware

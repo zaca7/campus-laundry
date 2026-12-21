@@ -15,10 +15,10 @@ LOCK_WINDOW = timedelta(minutes=10)
 
 
 def source_ip_from_request(request):
-    """ECS 经 Nginx 反代进入，优先取 X-Forwarded-For 的首个地址。"""
+    """ECS 经 Nginx 反代进入，仅信任入口代理覆写或追加的最右地址。"""
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or None
+    if address := forwarded.rpartition(",")[2].strip():
+        return address
     return request.META.get("REMOTE_ADDR") or None
 
 

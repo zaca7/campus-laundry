@@ -4,6 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.roles import Role
+from config.middleware import BUSINESS_CONTENT_SECURITY_POLICY
 
 
 class ContentSecurityPolicyTests(TestCase):
@@ -31,8 +32,19 @@ class ContentSecurityPolicyTests(TestCase):
                 self.assertNotIn("'unsafe-inline'", policy)
                 self.assertEqual(response["X-Frame-Options"], "DENY")
 
-    def test_business_policy_is_scoped_to_the_business_apps(self):
-        response = self.client.get(reverse("admin:login"))
+    def test_admin_routes_are_removed(self):
+        for path in ("/admin/", "/admin/login/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path, secure=True).status_code, 404)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertNotIn("Content-Security-Policy", response.headers)
+    def test_html_errors_and_login_have_one_policy(self):
+        for path, host, status in (
+            ("/missing/", "testserver", 404),
+            ("/login/", "invalid.invalid", 400),
+            ("/login/", "testserver", 200),
+        ):
+            with self.subTest(status=status):
+                response = self.client.get(path, HTTP_HOST=host, secure=True)
+                self.assertEqual(response.status_code, status)
+                self.assertEqual(response["Content-Security-Policy"], BUSINESS_CONTENT_SECURITY_POLICY)
+                self.assertEqual(response["X-Frame-Options"], "DENY")

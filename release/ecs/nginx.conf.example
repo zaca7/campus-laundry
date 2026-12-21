@@ -1,4 +1,9 @@
+# 在 http 块中 include 本文件。先用 nginx -T 核对其他站点，
+# 将已有 http 级 ssl_protocols 原位改为 TLSv1.2 TLSv1.3，避免重复声明。
+limit_req_zone $binary_remote_addr zone=la_login:10m rate=10r/m;
+
 server {
+    server_tokens off;
     listen 443 ssl;
     server_name campus-laundry.example.com;
 
@@ -13,10 +18,19 @@ server {
         alias /srv/campus-laundry/current/staticfiles/;
     }
 
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+
+    location /admin/ { return 404; }
+
+    location = /login/ {
+        limit_req zone=la_login burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://unix:/run/campus-laundry/gunicorn.sock;
+    }
+
     location / {
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_pass http://unix:/run/campus-laundry/gunicorn.sock;
     }
 }
