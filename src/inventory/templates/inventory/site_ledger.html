@@ -40,11 +40,13 @@
       <p class="inventory-empty">尚未登记园区。</p>
     {% endfor %}
     <section class="account-panel">
-      <h2>最近台账变更</h2>
+      <h2>最近台账变更
+        <a href="{% url 'inventory:site_ledger_history' %}">全部历史</a>
+      </h2>
       <ul class="assignment-list">
-        {% for change in changes %}
-          <li>{{ change.get_target_display }}{{ change.get_action_display }} · {{ change.target_label }}
-            · 操作人 {{ change.operator.get_username }} · {{ change.created_at|date:"Y-m-d H:i" }}</li>
+        {% for row in rows %}
+          <li>{{ row.change.get_target_display }}{{ row.change.get_action_display }} · {{ row.text }}
+            · 操作人 {{ row.change.operator.get_username }} · {{ row.change.created_at|date:"Y-m-d H:i" }}</li>
         {% empty %}
           <li>暂无变更记录。</li>
         {% endfor %}

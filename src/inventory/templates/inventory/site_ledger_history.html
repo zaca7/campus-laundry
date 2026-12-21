@@ -1,0 +1,41 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}台账变更历史{% endblock %}
+
+{% block content %}
+  <div class="workspace">
+    <p><a href="{% url 'inventory:device_list' %}{% querystring %}">返回洗衣设备</a></p>
+    <h1>台账变更历史</h1>
+    {% if kind_labels %}
+      <p class="workspace-navigation">
+        {% if role == "logistics" %}<a href="{% url 'inventory:site_ledger' %}">场地台账</a>{% endif %}
+      </p>
+    {% endif %}
+    <table class="audit-table">
+      <thead>
+        <tr><th>时间</th><th>操作人</th><th>类别</th><th>动作</th><th>改前</th><th>改后</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.change.created_at|date:"Y-m-d H:i" }}</td>
+            <td>{{ row.change.operator.get_username }}</td>
+            <td>{{ row.change.get_target_display }}</td>
+            <td>{{ row.change.get_action_display }}</td>
+            <td>{% if row.before %}{% if row.before.hidden %}（无权查看）{% else %}{{ row.before.code }} {{ row.before.name }}{% endif %}{% else %}—{% endif %}</td>
+            <td>{% if row.after %}{% if row.after.hidden %}（无权查看）{% else %}{{ row.after.code }} {{ row.after.name }}{% endif %}{% else %}—{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">暂无涉及已授权楼栋的台账变更。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if page_obj.has_previous or page_obj.has_next %}
+      <p class="workspace-navigation">
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">上一页</a>{% endif %}
+        第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">下一页</a>{% endif %}
+      </p>
+    {% endif %}
+  </div>
+{% endblock %}

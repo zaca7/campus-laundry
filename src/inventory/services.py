@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -288,44 +288,51 @@ LEDGER_KINDS = {
 }
 
 
-def ledger_target_label(instance):
-    if isinstance(instance, Campus):
-        return f"{instance.code} {instance.name}"
+def ledger_snapshot(instance):
+    """台账行快照：code/name 加上级主键，供审计 before/after 与楼栋过滤。"""
+    parent = getattr(instance, "campus_id", None) or getattr(instance, "building_id", None)
+    return {"code": instance.code, "name": instance.name, "parent": str(parent) if parent else None}
+
+
+def ledger_building_scope(instance):
+    """审计可见性的楼栋维度：楼栋取自身，洗衣房取所属楼栋，园区为 None。"""
     if isinstance(instance, Building):
-        return f"{instance.campus.code} {instance.campus.name} / {instance.code} {instance.name}"
-    room = instance
-    return (
-        f"{room.building.campus.code} {room.building.campus.name}"
-        f" / {room.building.code} {room.building.name} / {room.code} {room.name}"
-    )
+        return instance.pk
+    return getattr(instance, "building_id", None)
 
 
 @transaction.atomic
 def save_ledger_entry(user, *, kind, entry_id=None, data):
     """后勤新建或修改园区/楼栋/洗衣房，同一事务写台账审计（#53）。
 
-    审计写入失败时整条变更回滚；编辑无变化、校验失败或越权时
-    台账不变且不新增审计。
+    before/after 快照与审计同事务写入（SEC-REQ-11），审计写入失败时
+    整条变更回滚；编辑无变化、校验失败或越权时台账不变且不新增审计。
     """
     if get_role(user) != Role.LOGISTICS:
         raise PermissionDenied
     model, form_class = LEDGER_KINDS[kind]
-    instance = get_object_or_404(model, pk=entry_id) if entry_id else model()
+    instance = get_object_or_404(model, pk=entry_id) if entry_id else None
+    # ModelForm 校验会把清洗后的值写回 instance，快照须在校验前留存
+    before = ledger_snapshot(instance) if instance else None
+    old_scope = ledger_building_scope(instance) if instance else None
     form = form_class(data, instance=instance)
-    # is_valid() 会把清洗后的值写回 instance，须先留存原值再比较
-    # （未设置外键的新实例取值会抛 RelatedObjectDoesNotExist，是 AttributeError 子类，用 default 兜住）
-    original = {name: getattr(instance, name, None) for name in form.fields}
     if not form.is_valid():
         return form
-    changed = [name for name, value in form.cleaned_data.items() if original[name] != value]
-    if entry_id and not changed:
+    if instance and before == ledger_snapshot(form.instance):
         return form
-    instance = form.save()
+    try:
+        saved = form.save()
+    except IntegrityError:
+        form.add_error(None, "代码重复或所属场地已变化，请核对后重试。")
+        return form
     SiteLedgerChange.objects.create(
         operator=user,
         target=kind,
         action=SiteLedgerChange.Action.UPDATE if entry_id else SiteLedgerChange.Action.CREATE,
-        target_id=str(instance.pk),
-        target_label=ledger_target_label(instance),
+        object_id=saved.pk,
+        before=before,
+        after=ledger_snapshot(saved),
+        old_building_id=old_scope,
+        new_building_id=ledger_building_scope(saved),
     )
     return form

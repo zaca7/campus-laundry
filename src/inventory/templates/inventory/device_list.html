@@ -31,6 +31,7 @@
           {% if role == "logistics" %}<a href="{% url 'inventory:device_defaults' %}">默认参数</a>{% endif %}
           {% if role == "logistics" %}<a href="{% url 'inventory:manager_assignments' %}">楼栋授权</a>{% endif %}
           {% if role == "logistics" %}<a href="{% url 'inventory:site_ledger' %}">场地台账</a>{% endif %}
+          {% if role != "student" %}<a href="{% url 'inventory:site_ledger_history' %}">台账历史</a>{% endif %}
           <a href="{% url 'inventory:room_hours_list' %}">设置洗衣房营业时段</a>
         </p>
       {% endif %}

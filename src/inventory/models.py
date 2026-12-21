@@ -274,7 +274,8 @@ class SiteLedgerChange(models.Model):
     """场地台账（园区/楼栋/洗衣房）建改留痕：SEC-REQ-11 / FR-02。
 
     只追加不删除；目标行本身保存当前值，这里记录谁在何时以何种动作
-    建立或修改了哪一条，便于追溯台账数据的来源。
+    建立或修改了哪一条，before/after 快照可完整还原历史（口径吸收
+    PR #82 的设计：JSON 快照 + 按楼栋过滤，架构维持 inventory 内单表）。
     """
 
     class Target(models.TextChoices):
@@ -291,13 +292,18 @@ class SiteLedgerChange(models.Model):
     )
     target = models.CharField(max_length=8, choices=Target.choices)
     action = models.CharField(max_length=6, choices=Action.choices)
-    # 三类台账主键均为 UUID，str() 含连字符共 36 字符
-    target_id = models.CharField(max_length=36)
-    target_label = models.TextField()
+    object_id = models.UUIDField(db_index=True)
+    before = models.JSONField(null=True)
+    after = models.JSONField()
+    # 分别按旧楼和新楼过滤，避免对 JSON 快照做跨库权限查询；
+    # 园区类变更两侧均为 NULL，仅后勤可见。
+    old_building_id = models.UUIDField(null=True, db_index=True)
+    new_building_id = models.UUIDField(null=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
 
     def __str__(self):
-        return f"{self.get_target_display()}{self.get_action_display()} · {self.target_label}"
+        after = self.after or {}
+        return f"{self.get_target_display()}{self.get_action_display()} · {after.get('code', '')}"
