@@ -9,6 +9,14 @@ urlpatterns = [
     path("new/", views.device_create, name="device_create"),
     path("defaults/", views.device_defaults, name="device_defaults"),
     path("managers/", views.manager_assignments, name="manager_assignments"),
+    path("ledger/", views.site_ledger, name="site_ledger"),
+    path("ledger/history/", views.site_ledger_history, name="site_ledger_history"),
+    path("ledger/<slug:kind>/new/", views.site_entry_form, name="site_entry_new"),
+    path(
+        "ledger/<slug:kind>/<uuid:entry_id>/edit/",
+        views.site_entry_form,
+        name="site_entry_edit",
+    ),
     path(
         "managers/<int:assignment_id>/remove/",
         views.manager_assignment_remove,

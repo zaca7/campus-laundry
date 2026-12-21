@@ -1,5 +1,19 @@
 # Bandit 扫描记录
 
+## 候选静态复扫（2026-12-21）
+
+2026-12-21 11:36（北京时间），用 Bandit 1.9.4 和 Python 3.12.4 在 `main` 提交 `0034512d8614fffea3c742367470f75857fdf22e` 的源码上递归扫描 `src/`。扫描对象由 `git archive 0034512 src` 解包得到。该提交已合入 #56～#62、#59、#61 七项安全加固与 #58/#60 的实现，作为终期候选版提交。[部署态复核条件](../docs/SDD.md) · [扫描提交](https://github.com/zaca7/campus-laundry/commit/0034512d8614fffea3c742367470f75857fdf22e)
+
+| 项目 | 结果 |
+|---|---|
+| 扫描范围 | `src/` 下全部 55 个受 Git 跟踪的 Python 文件，Bandit 统计 2,604 行。较 #49 新增 4 个文件（会话超时中间件、登录锁定页、授权审计迁移、参数范围迁移等） |
+| 告警 | 高危 0、中危 0、低危 0，所有置信度均为 0 条 |
+| 扫描完整性 | 解析错误 0，跳过文件 0，`# nosec` 抑制 0 |
+| 高危复跑 | `-lll` 退出码 0，高危 0 |
+| 整改 | 无告警需要整改或豁免 |
+
+本扫描在本地虚拟环境执行（Windows，Python 3.12.4），对象为 `git archive` 解包的提交快照；[Bandit HTML 报告](bandit.html) 对应本次扫描，命令与 #49 相同。
+
 ## #49 全量重扫（2026-12-17）
 
 2026-12-17 11:08（北京时间），用 Bandit 1.9.4 和 Python 3.12.3 在 `main` 提交 `d3c7678c67e7416e8e4d6219f3bd1c720dc8ce1b` 的源码上递归扫描 `src/`。扫描对象由 `git archive d3c7678 src` 解包得到，该目录的 Git tree 为 `e0c4ad9b010ece7cd6125097183c0698789bbafc`。[任务 #49](https://github.com/zaca7/campus-laundry/issues/49) · [扫描提交](https://github.com/zaca7/campus-laundry/commit/d3c7678c67e7416e8e4d6219f3bd1c720dc8ce1b)

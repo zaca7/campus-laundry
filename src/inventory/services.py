@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -16,11 +16,20 @@ from queues.services import (
     suspend_call_for_offline,
 )
 
-from .forms import DeviceDefaultsForm, QueueTimingForm, RoomHoursForm
+from .forms import (
+    CampusForm,
+    DeviceDefaultsForm,
+    LaundryRoomForm,
+    BuildingForm,
+    QueueTimingForm,
+    RoomHoursForm,
+)
 from .models import (
     Building,
+    Campus,
     BuildingManagerAssignment,
     ManagerAssignmentChange,
+    SiteLedgerChange,
     Device,
     DeviceAction,
     DeviceDefaults,
@@ -270,3 +279,60 @@ def update_device_defaults(user, data):
             changed_at=timezone.now(),
         )
     return defaults, form
+
+
+LEDGER_KINDS = {
+    "campus": (Campus, CampusForm),
+    "building": (Building, BuildingForm),
+    "room": (LaundryRoom, LaundryRoomForm),
+}
+
+
+def ledger_snapshot(instance):
+    """台账行快照：code/name 加上级主键，供审计 before/after 与楼栋过滤。"""
+    parent = getattr(instance, "campus_id", None) or getattr(instance, "building_id", None)
+    return {"code": instance.code, "name": instance.name, "parent": str(parent) if parent else None}
+
+
+def ledger_building_scope(instance):
+    """审计可见性的楼栋维度：楼栋取自身，洗衣房取所属楼栋，园区为 None。"""
+    if isinstance(instance, Building):
+        return instance.pk
+    return getattr(instance, "building_id", None)
+
+
+@transaction.atomic
+def save_ledger_entry(user, *, kind, entry_id=None, data):
+    """后勤新建或修改园区/楼栋/洗衣房，同一事务写台账审计（#53）。
+
+    before/after 快照与审计同事务写入（SEC-REQ-11），审计写入失败时
+    整条变更回滚；编辑无变化、校验失败或越权时台账不变且不新增审计。
+    """
+    if get_role(user) != Role.LOGISTICS:
+        raise PermissionDenied
+    model, form_class = LEDGER_KINDS[kind]
+    instance = get_object_or_404(model, pk=entry_id) if entry_id else None
+    # ModelForm 校验会把清洗后的值写回 instance，快照须在校验前留存
+    before = ledger_snapshot(instance) if instance else None
+    old_scope = ledger_building_scope(instance) if instance else None
+    form = form_class(data, instance=instance)
+    if not form.is_valid():
+        return form
+    if instance and before == ledger_snapshot(form.instance):
+        return form
+    try:
+        saved = form.save()
+    except IntegrityError:
+        form.add_error(None, "代码重复或所属场地已变化，请核对后重试。")
+        return form
+    SiteLedgerChange.objects.create(
+        operator=user,
+        target=kind,
+        action=SiteLedgerChange.Action.UPDATE if entry_id else SiteLedgerChange.Action.CREATE,
+        object_id=saved.pk,
+        before=before,
+        after=ledger_snapshot(saved),
+        old_building_id=old_scope,
+        new_building_id=ledger_building_scope(saved),
+    )
+    return form

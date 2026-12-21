@@ -1,5 +1,5 @@
 @startuml
-title 设备台账与操作记录 · inventory 0001–0006
+title 设备台账与操作记录 · inventory 0001–0009
 hide methods
 hide circle
 skinparam shadowing false
@@ -58,6 +58,14 @@ class BuildingManagerAssignment {
   building : ForeignKey
   created_at : DateTimeField
 }
+class ManagerAssignmentChange {
+  id : BigAutoField «PK»
+  operator : ForeignKey
+  manager : ForeignKey
+  building : ForeignKey
+  action : CharField[6] «grant|revoke»
+  created_at : DateTimeField
+}
 class DeviceOperation {
   id : BigAutoField «PK»
   device : ForeignKey
@@ -102,12 +110,27 @@ class DeviceDefaultsChange {
   queue_limit : PositiveSmallIntegerField
   changed_at : DateTimeField
 }
+class SiteLedgerChange {
+  id : BigAutoField «PK»
+  operator : ForeignKey
+  target : CharField[8] «campus|building|room»
+  action : CharField[6] «create|update»
+  object_id : UUIDField «indexed»
+  before : JSONField?
+  after : JSONField
+  old_building_id : UUIDField? «indexed»
+  new_building_id : UUIDField? «indexed»
+  created_at : DateTimeField
+}
 class "AUTH_USER_MODEL" as User <<Django>>
 Campus "1" -right- "0..*" Building
 Building "1" -- "0..*" LaundryRoom
 LaundryRoom "1" -- "0..*" Device
 Building "1" -right- "0..*" BuildingManagerAssignment
 User "1" -- "0..*" BuildingManagerAssignment
+Building "1" -right- "0..*" ManagerAssignmentChange
+User "1" -- "0..*" ManagerAssignmentChange
+User "1" -- "0..*" SiteLedgerChange
 Device "1" -right- "0..*" DeviceOperation
 User "0..1" -- "0..*" DeviceOperation
 LaundryRoom "1" -- "0..*" RoomHoursChange
@@ -119,5 +142,10 @@ legend left
   CharField[n] 的 n 是字符上限。所有外键均为 PROTECT。
   ? 表示允许 NULL，两项运营时刻同时为空表示全天。
   DeviceDefaults 为单例（id=1），新登记设备复制其中的默认值。
+  三张 *Change 审计表只追加不删除。授权审计（#59）由服务与授权
+  同事务写入；场地台账审计（#53）以 target+object_id 定位台账行，
+  before/after 快照还原历史，旧/新楼栋双索引用于按楼栋隔离可见
+  （楼管仅见已授权楼栋且逐侧脱敏），不设指向台账行的外键。
+  ManagerAssignmentChange 的 operator 与 manager 均指向用户表。
 endlegend
 @enduml

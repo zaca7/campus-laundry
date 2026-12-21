@@ -144,29 +144,31 @@ class QueueTests(TestCase):
         # F-19, F-20
         used = account("running")
         returned = account("returned")
-        Device.objects.filter(pk=self.first.pk).update(queue_limit=1)
+        Device.objects.filter(pk=self.first.pk).update(queue_limit=5)
+        for i in range(4):
+            QueueEntry.objects.create(student=account(f"waiting-{i}"), device=self.first)
         occupant = QueueEntry.objects.create(student=used, device=self.first, state=QueueState.IN_USE)
         waiting = QueueEntry.objects.create(student=returned, device=self.first)
         response = self.client.post(join_url(self.first), follow=True)
-        self.assertContains(response, "1 / 1 人")
-        self.assertContains(response, "队列已满，预计等待约 30 分钟")
+        self.assertContains(response, "5 / 5 人")
+        self.assertContains(response, "队列已满，预计等待约 2 小时 30 分钟")
         self.assertFalse(QueueEntry.objects.filter(student=self.student).exists())
 
         # 当前使用者结束后，才可对同一台设备再次叫号。
         QueueEntry.objects.filter(pk=occupant.pk).update(state=QueueState.COMPLETED)
-        Device.objects.filter(pk=self.first.pk).update(queue_limit=2)
+        Device.objects.filter(pk=self.first.pk).update(queue_limit=6)
         called = QueueEntry.objects.create(student=self.other, device=self.first, state=QueueState.CALLED)
         response = self.client.post(join_url(self.first), follow=True)
-        self.assertContains(response, "2 / 2 人")
-        self.assertContains(response, "队列已满，预计等待约 1 小时")
+        self.assertContains(response, "6 / 6 人")
+        self.assertContains(response, "队列已满，预计等待约 3 小时")
         self.assertFalse(QueueEntry.objects.filter(student=self.student).exists())
 
-        Device.objects.filter(pk=self.first.pk).update(queue_limit=3)
-        self.assertContains(self.client.post(join_url(self.first), follow=True), "第 3 位")
+        Device.objects.filter(pk=self.first.pk).update(queue_limit=7)
+        self.assertContains(self.client.post(join_url(self.first), follow=True), "第 7 位")
         current = QueueEntry.objects.get(student=self.student)
         # 过号仍候排时更新时间，排序随之移到队尾。
         QueueEntry.objects.filter(pk=waiting.pk).update(queued_at=current.queued_at + timedelta(seconds=1))
-        self.assertContains(self.client.get(self.list_url), "第 2 位")
+        self.assertContains(self.client.get(self.list_url), "第 6 位")
         called.refresh_from_db()
         self.assertEqual(called.state, QueueState.CALLED)
 
@@ -265,10 +267,12 @@ class QueueConcurrencyTests(TransactionTestCase):
 
     def test_different_students_cannot_take_the_same_last_place(self):
         first, _ = equipment()
-        Device.objects.filter(pk=first.pk).update(queue_limit=1)
+        Device.objects.filter(pk=first.pk).update(queue_limit=5)
+        for i in range(4):
+            QueueEntry.objects.create(student=account(f"waiting-{i}"), device=first)
         results = self.race_join([(account("concurrent-a"), first), (account("concurrent-b"), first)])
         self.assertTrue(all(status == 200 for status, _ in results))
         self.assertEqual(sum("已加入排队" in body for _, body in results), 1)
         full_notice = 'class="inventory-feedback warning" role="status">队列已满'
         self.assertEqual(sum(full_notice in body for _, body in results), 1)
-        self.assertEqual(QueueEntry.objects.filter(device=first).count(), 1)
+        self.assertEqual(QueueEntry.objects.filter(device=first).count(), 5)

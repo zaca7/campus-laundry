@@ -1,16 +1,56 @@
 @startuml
+title 部署拓扑 · 华为云 ECS 单机（main@c8d64b9 起，安全加固批后口径）
+hide circle
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
-left to right direction
+skinparam nodeBackgroundColor #F4F8F7
+skinparam nodeBorderColor #50726E
+skinparam databaseBackgroundColor #F7F4EC
+skinparam databaseBorderColor #726A50
+skinparam artifactBackgroundColor #FFFFFF
+
+actor "学生 / 后勤 /\n楼栋管理员" as Users
+actor "运维 A / D\nSSH 仅公钥" as Ops
+
 node "用户终端" {
- artifact "浏览器" as C
+  artifact "浏览器" as Browser
 }
-node "华为云应用端（目标）" {
- component "HTTPS 入口" as G
- component "Django / WSGI" as A
+
+node "华为云 ECS ecs-0728\n116.63.14.96 · Ubuntu 24.04\n公网仅 22 / 443" as ECS {
+  node "Nginx 1.24\nTLS 1.2/1.3 终止" as Nginx {
+    artifact "server_tokens off\n登录 limit_req 10r/m burst 5\nXFF 覆写 remote_addr\n/admin/ 返回 404" as NgPolicy
+  }
+  node "systemd" as Systemd {
+    component "campus-laundry.service\nGunicorn 2 workers\nUnix socket" as Gunicorn
+    component "campus-laundry-advance.timer\n每分钟 advance_queues" as Timer
+  }
+  folder "/srv/campus-laundry" as Srv {
+    artifact "releases/<完整SHA>\n(current 原子软链)\ncampus-laundry 用户运行" as Releases
+    artifact "staticfiles/\n静态资源" as Static
+  }
+  folder "/etc/campus-laundry (0700 root)" as Etc {
+    artifact "django.env (0600)\ndemo.env (0600)\ntls/ 证书与私钥" as Secrets
+  }
+  database "MySQL 8.0.46\n仅 127.0.0.1 socket" as DB {
+    artifact "campus_laundry 运行库\n业务账号仅 DML" as RunDB
+    artifact "test_campus_laundry\n隔离测试库（复测用，用后删）" as TestDB
+  }
 }
-database "MySQL 8.0\n私网" as D
-C --> G : HTTPS
-G --> A : 应用请求
-A --> D : 受限业务账号
+
+Users --> Browser
+Browser --> Nginx : HTTPS 443
+Nginx --> Static : /static/ 直接读取
+Nginx --> Gunicorn : Unix socket\nHost / XFF / X-Forwarded-Proto 覆写
+Gunicorn --> RunDB : campus_laundry@localhost\nSELECT / INSERT / UPDATE / DELETE
+Timer --> RunDB : advance_queues（DML）
+Releases --> Gunicorn : current 软链提供代码与 venv
+Releases --> Static
+Secrets --> Gunicorn : EnvironmentFile
+Secrets --> Nginx : 证书
+Ops --> ECS : SSH 22（10-hardening.conf\n禁密码登录）
+
+note bottom of RunDB
+  回滚口径：应用回切 current 软链，分钟级；
+  发布迁移保持向后兼容，数据库默认不回滚。
+end note
 @enduml

@@ -30,10 +30,14 @@ BUSINESS_APPS = ("accounts", "inventory", "queues")
 DEVICE, ENTRY, ROOM, ASSIGNMENT = uuid4(), uuid4(), uuid4(), 1
 # 全部业务路由及其示例参数。新增路由而未登记在此处时，下面的用例会失败。
 ROUTES = {
+    "accounts:login_locks": [], "accounts:unlock": [1],
     "accounts:home": [], "accounts:login": [], "accounts:logout": [],
     "accounts:logistics": [], "accounts:building_manager": [], "accounts:student": [],
     "inventory:device_list": [], "inventory:device_create": [], "inventory:device_defaults": [],
-    "inventory:manager_assignments": [], "inventory:manager_assignment_remove": [ASSIGNMENT],
+        "inventory:manager_assignments": [], "inventory:manager_assignment_remove": [ASSIGNMENT],
+    "inventory:site_ledger": [], "inventory:site_ledger_history": [],
+    "inventory:site_entry_new": ["campus"],
+    "inventory:site_entry_edit": ["campus", DEVICE],
     "inventory:room_hours_list": [], "inventory:room_hours": [ROOM],
     "inventory:device_audit": [DEVICE], "inventory:device_queue": [DEVICE],
     "inventory:queue_timing": [DEVICE], "inventory:device_operation": [DEVICE, "report-fault"],
@@ -42,14 +46,17 @@ ROUTES = {
 }
 # 接受 POST 的路由，以及其中同时以 GET 展示表单的那部分。
 STATE_CHANGING = {
+    "accounts:unlock",
     "accounts:login", "accounts:logout", "inventory:device_create", "inventory:device_defaults",
-    "inventory:manager_assignments", "inventory:manager_assignment_remove", "inventory:queue_timing",
+        "inventory:manager_assignments", "inventory:manager_assignment_remove", "inventory:queue_timing",
+    "inventory:site_entry_new", "inventory:site_entry_edit",
     "inventory:room_hours", "inventory:device_operation", "queues:join", "queues:read_notification",
     "queues:cancel", "queues:confirm", "queues:transfer",
 }
 FORM_PAGES = {
     "accounts:login", "inventory:device_create", "inventory:device_defaults",
-    "inventory:manager_assignments", "inventory:queue_timing", "inventory:room_hours",
+        "inventory:manager_assignments", "inventory:queue_timing", "inventory:room_hours",
+    "inventory:site_entry_new", "inventory:site_entry_edit",
 }
 
 

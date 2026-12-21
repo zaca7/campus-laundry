@@ -1,0 +1,56 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}场地台账{% endblock %}
+
+{% block content %}
+  <div class="workspace">
+    <p><a href="{% url 'inventory:device_list' %}{% querystring %}">返回洗衣设备</a></p>
+    <h1>场地台账</h1>
+    <p class="workspace-navigation">
+      <a href="{% url 'inventory:site_entry_new' kind='campus' %}">新建园区</a> ·
+      <a href="{% url 'inventory:site_entry_new' kind='building' %}">新建楼栋</a> ·
+      <a href="{% url 'inventory:site_entry_new' kind='room' %}">新建洗衣房</a>
+    </p>
+    {% for message in messages %}
+      <p role="status">{{ message }}</p>
+    {% endfor %}
+    {% for campus in campuses %}
+      <section class="account-panel">
+        <h2>{{ campus.code }} {{ campus.name }}
+          <a href="{% url 'inventory:site_entry_edit' kind='campus' entry_id=campus.pk %}">编辑</a>
+        </h2>
+        {% for building in campus.buildings.all %}
+          <h3>{{ building.code }} {{ building.name }}
+            <a href="{% url 'inventory:site_entry_edit' kind='building' entry_id=building.pk %}">编辑</a>
+          </h3>
+          <ul class="assignment-list">
+            {% for room in building.laundry_rooms.all %}
+              <li>{{ room.code }} {{ room.name }}
+                · <a href="{% url 'inventory:site_entry_edit' kind='room' entry_id=room.pk %}">编辑</a>
+              </li>
+            {% empty %}
+              <li>暂无洗衣房。</li>
+            {% endfor %}
+          </ul>
+        {% empty %}
+          <p>暂无楼栋。</p>
+        {% endfor %}
+      </section>
+    {% empty %}
+      <p class="inventory-empty">尚未登记园区。</p>
+    {% endfor %}
+    <section class="account-panel">
+      <h2>最近台账变更
+        <a href="{% url 'inventory:site_ledger_history' %}">全部历史</a>
+      </h2>
+      <ul class="assignment-list">
+        {% for row in rows %}
+          <li>{{ row.change.get_target_display }}{{ row.change.get_action_display }} · {{ row.text }}
+            · 操作人 {{ row.change.operator.get_username }} · {{ row.change.created_at|date:"Y-m-d H:i" }}</li>
+        {% empty %}
+          <li>暂无变更记录。</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+{% endblock %}

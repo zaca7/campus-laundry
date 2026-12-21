@@ -18,6 +18,11 @@ class LoginAttempt(models.Model):
     source_ip = models.GenericIPAddressField(null=True, blank=True)
     succeeded = models.BooleanField(default=False)
     locked_out = models.BooleanField(default=False)
+    triggers_lock = models.BooleanField(default=False)
+    unlocked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    unlocked_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     class Meta:

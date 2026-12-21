@@ -2,7 +2,7 @@ from datetime import time
 from uuid import uuid4
 
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 
@@ -121,16 +121,16 @@ class Device(models.Model):
     )
     is_online = models.BooleanField(default=False)
     confirm_seconds = models.PositiveIntegerField(
-        default=600, validators=[MinValueValidator(1)]
+        default=600, validators=[MinValueValidator(300), MaxValueValidator(1200)]
     )
     expected_usage_seconds = models.PositiveIntegerField(
-        default=1800, validators=[MinValueValidator(1)]
+        default=1800, validators=[MinValueValidator(900), MaxValueValidator(7200)]
     )
     maintenance_seconds = models.PositiveIntegerField(
-        default=21600, validators=[MinValueValidator(1)]
+        default=21600, validators=[MinValueValidator(7200), MaxValueValidator(43200)]
     )
     queue_limit = models.PositiveSmallIntegerField(
-        default=15, validators=[MinValueValidator(1)]
+        default=15, validators=[MinValueValidator(5), MaxValueValidator(30)]
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -145,12 +145,12 @@ class Device(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(
-                    confirm_seconds__gt=0,
-                    expected_usage_seconds__gt=0,
-                    maintenance_seconds__gt=0,
-                    queue_limit__gt=0,
+                    confirm_seconds__range=(300, 1200),
+                    expected_usage_seconds__range=(900, 7200),
+                    maintenance_seconds__range=(7200, 43200),
+                    queue_limit__range=(5, 30),
                 ),
-                name="ck_device_positive_settings",
+                name="ck_device_setting_ranges",
             ),
         ]
 
@@ -214,16 +214,16 @@ class DeviceDefaults(models.Model):
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     confirm_seconds = models.PositiveIntegerField(
-        default=600, validators=[MinValueValidator(1)]
+        default=600, validators=[MinValueValidator(300), MaxValueValidator(1200)]
     )
     expected_usage_seconds = models.PositiveIntegerField(
-        default=1800, validators=[MinValueValidator(1)]
+        default=1800, validators=[MinValueValidator(900), MaxValueValidator(7200)]
     )
     maintenance_seconds = models.PositiveIntegerField(
-        default=21600, validators=[MinValueValidator(1)]
+        default=21600, validators=[MinValueValidator(7200), MaxValueValidator(43200)]
     )
     queue_limit = models.PositiveSmallIntegerField(
-        default=15, validators=[MinValueValidator(1)]
+        default=15, validators=[MinValueValidator(5), MaxValueValidator(30)]
     )
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -232,12 +232,12 @@ class DeviceDefaults(models.Model):
             models.CheckConstraint(condition=Q(id=1), name="ck_device_defaults_singleton"),
             models.CheckConstraint(
                 condition=Q(
-                    confirm_seconds__gt=0,
-                    expected_usage_seconds__gt=0,
-                    maintenance_seconds__gt=0,
-                    queue_limit__gt=0,
+                    confirm_seconds__range=(300, 1200),
+                    expected_usage_seconds__range=(900, 7200),
+                    maintenance_seconds__range=(7200, 43200),
+                    queue_limit__range=(5, 30),
                 ),
-                name="ck_device_defaults_positive",
+                name="ck_device_defaults_ranges",
             ),
         ]
 
@@ -268,3 +268,42 @@ class ManagerAssignmentChange(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+
+
+class SiteLedgerChange(models.Model):
+    """场地台账（园区/楼栋/洗衣房）建改留痕：SEC-REQ-11 / FR-02。
+
+    只追加不删除；目标行本身保存当前值，这里记录谁在何时以何种动作
+    建立或修改了哪一条，before/after 快照可完整还原历史（口径吸收
+    PR #82 的设计：JSON 快照 + 按楼栋过滤，架构维持 inventory 内单表）。
+    """
+
+    class Target(models.TextChoices):
+        CAMPUS = "campus", "园区"
+        BUILDING = "building", "楼栋"
+        ROOM = "room", "洗衣房"
+
+    class Action(models.TextChoices):
+        CREATE = "create", "新建"
+        UPDATE = "update", "修改"
+
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    target = models.CharField(max_length=8, choices=Target.choices)
+    action = models.CharField(max_length=6, choices=Action.choices)
+    object_id = models.UUIDField(db_index=True)
+    before = models.JSONField(null=True)
+    after = models.JSONField()
+    # 分别按旧楼和新楼过滤，避免对 JSON 快照做跨库权限查询；
+    # 园区类变更两侧均为 NULL，仅后勤可见。
+    old_building_id = models.UUIDField(null=True, db_index=True)
+    new_building_id = models.UUIDField(null=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        after = self.after or {}
+        return f"{self.get_target_display()}{self.get_action_display()} · {after.get('code', '')}"

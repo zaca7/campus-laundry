@@ -196,3 +196,63 @@ class DeviceDefaultsTests(TestCase):
         self.assertEqual(
             DeviceOperation.objects.filter(action=DeviceAction.QUEUE_TIMING).count(), 1
         )
+
+    def test_parameter_bounds_are_atomic_in_forms_and_database(self):
+        from django.db import IntegrityError, transaction
+
+        bounds = {
+            "confirm_seconds": (300, 1200), "expected_usage_seconds": (900, 7200),
+            "maintenance_seconds": (7200, 43200), "queue_limit": (5, 30),
+        }
+        lower = {key: pair[0] for key, pair in bounds.items()}
+        upper = {key: pair[1] for key, pair in bounds.items()}
+        timing = reverse("inventory:queue_timing", args=[self.device.pk])
+        for user, url, model, audit in (
+            (self.manager, timing, Device, DeviceOperation),
+            (self.logistics, self.url, DeviceDefaults, DeviceDefaultsChange),
+        ):
+            self.client.force_login(user)
+            self.client.get(url)
+            for values in (lower, upper):
+                self.assertEqual(self.client.post(url, values).status_code, 302)
+                self.assertEqual(model.objects.values(*bounds).get(), values)
+            count = audit.objects.count()
+            for key, (lo, hi) in bounds.items():
+                for value in (lo - 1, hi + 1, "5.5"):
+                    with self.subTest(url=url, key=key, value=value):
+                        response = self.client.post(url, {**lower, key: value})
+                        self.assertIn(key, response.context["form"].errors)
+                        self.assertEqual(model.objects.values(*bounds).get(), upper)
+                        self.assertEqual(audit.objects.count(), count)
+                        if isinstance(value, int):
+                            with self.assertRaises(IntegrityError), transaction.atomic():
+                                model.objects.update(**{key: value})
+
+    def test_lower_limit_keeps_queue_until_capacity_is_available(self):
+        from queues.models import QueueEntry, QueueState
+        from .test_queue import join_url
+
+        self.room.opens_at = self.room.closes_at = None
+        self.room.save()
+        entries = [
+            QueueEntry.objects.create(student=account(f"queued-{i}"), device=self.device)
+            for i in range(6)
+        ]
+        self.client.force_login(self.manager)
+        url = reverse("inventory:queue_timing", args=[self.device.pk])
+        response = self.client.post(url, {
+            "confirm_seconds": 600, "expected_usage_seconds": 1800,
+            "maintenance_seconds": 21600, "queue_limit": 5,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.client.force_login(self.student)
+        queued = self.device.queue_entries.filter(state__in=QueueEntry.QUEUED_STATES)
+        for index in range(2):
+            self.assertEqual(queued.count(), 6 - index)
+            self.assertContains(self.client.post(join_url(self.device), follow=True), "队列已满")
+            self.assertFalse(queued.filter(student=self.student).exists())
+            entries[index].state = QueueState.CANCELLED
+            entries[index].save()
+        self.assertEqual(queued.count(), 4)
+        self.assertContains(self.client.post(join_url(self.device), follow=True), "已加入排队")
+        self.assertEqual(queued.count(), 5)
