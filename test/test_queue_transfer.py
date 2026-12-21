@@ -174,7 +174,8 @@ class QueueTransferTests(TestCase):
     def test_transfer_rechecks_target_conditions_like_a_join(self):
         # F-30 / FR-09、SEC-REQ-13、D2、Q1、T4
         entry = self.join(self.student)
-        QueueEntry.objects.create(student=self.other, device=self.second)
+        for i in range(5):
+            QueueEntry.objects.create(student=account(f"target-{i}"), device=self.second)
         room = self.other_building.room
         room.opens_at, room.closes_at = time(10), time(23)
         room.save(update_fields=["opens_at", "closes_at"])
@@ -183,7 +184,7 @@ class QueueTransferTests(TestCase):
         remote = f"不能调入 {self.other_building.asset_tag} · {self.other_building.name}："
         cases = [
             (self.manager_client, self.first, {}, "这条记录已在该设备排队。"),
-            (self.manager_client, self.second, {"queue_limit": 1}, local + "队列已满，预计等待约 30 分钟。"),
+            (self.manager_client, self.second, {"queue_limit": 5}, local + "队列已满，预计等待约 2 小时 30 分钟。"),
             (self.manager_client, self.second, {"state": DeviceState.MAINTENANCE}, local + "检修中，暂不能排队。"),
             (self.manager_client, self.second, {"state": DeviceState.UNKNOWN}, local + "状态不明，暂不能排队。"),
             (self.manager_client, self.second, {"is_online": False}, local + "设备已下线。"),
@@ -364,9 +365,10 @@ class QueueTransferConcurrencyTests(TransactionTestCase):
         )
         target = Device.objects.create(
             room=room, asset_tag="W-B1", name="乙栋洗衣机",
-            state=DeviceState.IDLE, is_online=True, queue_limit=2,
+            state=DeviceState.IDLE, is_online=True, queue_limit=5,
         )
-        QueueEntry.objects.create(student=account("already-queued"), device=target)
+        for i in range(4):
+            QueueEntry.objects.create(student=account(f"already-{i}"), device=target)
         movers = [
             QueueEntry.objects.create(student=account("mover-a"), device=first),
             QueueEntry.objects.create(student=account("mover-b"), device=second),
@@ -382,7 +384,7 @@ class QueueTransferConcurrencyTests(TransactionTestCase):
         self.assertEqual(sum(result is None for result in results), 1)
         self.assertEqual(sum("队列已满" in (result or "") for result in results), 1)
         self.assertEqual(
-            target.queue_entries.filter(state__in=QueueEntry.QUEUED_STATES).count(), 2
+            target.queue_entries.filter(state__in=QueueEntry.QUEUED_STATES).count(), 5
         )
         self.assertEqual(QueueOperation.objects.filter(action=QueueAction.TRANSFER).count(), 1)
         for mover, origin, result in zip(movers, origins, results):

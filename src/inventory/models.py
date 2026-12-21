@@ -2,7 +2,7 @@ from datetime import time
 from uuid import uuid4
 
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 
@@ -121,16 +121,16 @@ class Device(models.Model):
     )
     is_online = models.BooleanField(default=False)
     confirm_seconds = models.PositiveIntegerField(
-        default=600, validators=[MinValueValidator(1)]
+        default=600, validators=[MinValueValidator(300), MaxValueValidator(1200)]
     )
     expected_usage_seconds = models.PositiveIntegerField(
-        default=1800, validators=[MinValueValidator(1)]
+        default=1800, validators=[MinValueValidator(900), MaxValueValidator(7200)]
     )
     maintenance_seconds = models.PositiveIntegerField(
-        default=21600, validators=[MinValueValidator(1)]
+        default=21600, validators=[MinValueValidator(7200), MaxValueValidator(43200)]
     )
     queue_limit = models.PositiveSmallIntegerField(
-        default=15, validators=[MinValueValidator(1)]
+        default=15, validators=[MinValueValidator(5), MaxValueValidator(30)]
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -145,12 +145,12 @@ class Device(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(
-                    confirm_seconds__gt=0,
-                    expected_usage_seconds__gt=0,
-                    maintenance_seconds__gt=0,
-                    queue_limit__gt=0,
+                    confirm_seconds__range=(300, 1200),
+                    expected_usage_seconds__range=(900, 7200),
+                    maintenance_seconds__range=(7200, 43200),
+                    queue_limit__range=(5, 30),
                 ),
-                name="ck_device_positive_settings",
+                name="ck_device_setting_ranges",
             ),
         ]
 
@@ -214,16 +214,16 @@ class DeviceDefaults(models.Model):
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     confirm_seconds = models.PositiveIntegerField(
-        default=600, validators=[MinValueValidator(1)]
+        default=600, validators=[MinValueValidator(300), MaxValueValidator(1200)]
     )
     expected_usage_seconds = models.PositiveIntegerField(
-        default=1800, validators=[MinValueValidator(1)]
+        default=1800, validators=[MinValueValidator(900), MaxValueValidator(7200)]
     )
     maintenance_seconds = models.PositiveIntegerField(
-        default=21600, validators=[MinValueValidator(1)]
+        default=21600, validators=[MinValueValidator(7200), MaxValueValidator(43200)]
     )
     queue_limit = models.PositiveSmallIntegerField(
-        default=15, validators=[MinValueValidator(1)]
+        default=15, validators=[MinValueValidator(5), MaxValueValidator(30)]
     )
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -232,12 +232,12 @@ class DeviceDefaults(models.Model):
             models.CheckConstraint(condition=Q(id=1), name="ck_device_defaults_singleton"),
             models.CheckConstraint(
                 condition=Q(
-                    confirm_seconds__gt=0,
-                    expected_usage_seconds__gt=0,
-                    maintenance_seconds__gt=0,
-                    queue_limit__gt=0,
+                    confirm_seconds__range=(300, 1200),
+                    expected_usage_seconds__range=(900, 7200),
+                    maintenance_seconds__range=(7200, 43200),
+                    queue_limit__range=(5, 30),
                 ),
-                name="ck_device_defaults_positive",
+                name="ck_device_defaults_ranges",
             ),
         ]
 
