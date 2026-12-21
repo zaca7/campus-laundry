@@ -14,6 +14,18 @@
 
 本地为 SQLite。目标部署为华为云 HTTPS 入口、Django 5.2 应用及私网 MySQL 8.0，实际拓扑、Cookie 安全标志和生产配置由 #18 验证。[组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
 
+### 部署态安全复核补充提案
+
+建议在 [#48](https://github.com/zaca7/campus-laundry/issues/48) 原清单上补查以下项目。下表依据 [12 月 17 日复核](../release/ecs/record-2026-12-17.md)和 [12 月 19 日复扫](../test/ZAP阶段报告.md)，当时部署的版本为 `b084379`。每次复核标明日期、实际部署提交、检查对象和脱敏证据。
+
+| 项目 | 已有证据 | 建议验收条件 |
+|---|---|---|
+| 主机补丁 [#68](https://github.com/zaca7/campus-laundry/issues/68) | ZAP 20020 所列 29 项已有发行版修复，但两次后续 Nginx 安全修订当时未安装，自动更新未生效 | 对照发行版安全公告和已安装软件包的完整版本，核实适用的安全修订已安装，并提供自动更新实际运行的记录。维护后复核 HTTPS 入口、应用服务和排队定时器。 |
+| 默认错误页 [#69](https://github.com/zaca7/campus-laundry/issues/69) | 默认 400、404 均缺 CSP，400 还缺防嵌入响应头。[S-15](../test/test_security_baseline.py) 对非法 Host 只断言 400，响应头断言覆盖四个正常页面 | 分别核对默认 400、404 的实际响应。保留原状态码，无堆栈或敏感信息，CSP 与业务页一致，含 `X-Frame-Options: DENY`。同步回归正常业务页，后台入口按 [#57](https://github.com/zaca7/campus-laundry/issues/57) 单列。 |
+| SSH 登录 [#55](https://github.com/zaca7/campus-laundry/issues/55) | 12 月 19 日组员已从外部[复测通过](https://github.com/zaca7/campus-laundry/issues/55#issuecomment-7869499635) | 维护后复核授权公钥可登录、密码及键盘交互认证均禁用。记录认证方式和结论，不附密钥、口令或令牌。 |
+
+[#35](https://github.com/zaca7/campus-laundry/issues/35) 的版本告警应以包修订和公告为依据，隐藏版本号不能证明补丁已安装。未修复项由负责人记录处置决定和依据，书面接受的风险与修复后复测通过的项目分开列示。
+
 ## 3　数据设计
 
 园区 → 楼栋 → 洗衣房 → 设备逐级归属。楼栋绑定限定管理员的操作范围，设备动作与运营时段修改分别写入 DeviceOperation 和 RoomHoursChange，全局默认排队参数修改写入 DeviceDefaultsChange。[台账类图](diagrams/inventory-models.svg) · [设备与排队字段字典](设备模型数据字典.md)
