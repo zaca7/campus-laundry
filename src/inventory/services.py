@@ -20,6 +20,7 @@ from .forms import DeviceDefaultsForm, QueueTimingForm, RoomHoursForm
 from .models import (
     Building,
     BuildingManagerAssignment,
+    ManagerAssignmentChange,
     Device,
     DeviceAction,
     DeviceDefaults,
@@ -212,14 +213,27 @@ def assign_building_manager(user, building_id, manager_id):
         get_user_model().objects.filter(groups__name=Role.BUILDING_MANAGER.value),
         pk=manager_id,
     )
-    return BuildingManagerAssignment.objects.get_or_create(user=manager, building=building)
+    assignment, created = BuildingManagerAssignment.objects.get_or_create(user=manager, building=building)
+    if created:
+        ManagerAssignmentChange.objects.create(
+            operator=user, manager=manager, building=building,
+            action=ManagerAssignmentChange.Action.GRANT,
+        )
+    return assignment, created
 
 
 @transaction.atomic
 def remove_building_manager(user, assignment_id):
     if get_role(user) != Role.LOGISTICS:
         raise PermissionDenied
-    get_object_or_404(BuildingManagerAssignment, pk=assignment_id).delete()
+    assignment = get_object_or_404(
+        BuildingManagerAssignment.objects.select_for_update(), pk=assignment_id
+    )
+    assignment.delete()
+    ManagerAssignmentChange.objects.create(
+        operator=user, manager_id=assignment.user_id, building_id=assignment.building_id,
+        action=ManagerAssignmentChange.Action.REVOKE,
+    )
 
 
 def current_device_defaults():

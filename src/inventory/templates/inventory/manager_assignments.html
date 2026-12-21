@@ -51,5 +51,19 @@
         <p class="inventory-empty">尚未绑定楼栋管理员。</p>
       {% endif %}
     </section>
+    <section aria-labelledby="history-title">
+      <h2 id="history-title">授权历史</h2>
+      <ul class="assignment-list" role="list">
+        {% for change in history %}
+          <li>
+            <h3>{{ change.get_action_display }} · {{ change.manager.get_username }}</h3>
+            <p>{{ change.building.campus.name }} · {{ change.building.name }}</p>
+            <p>操作人 {{ change.operator.get_username }} · {{ change.created_at|date:"Y-m-d H:i:s" }}</p>
+          </li>
+        {% empty %}
+          <li>暂无授权历史。</li>
+        {% endfor %}
+      </ul>
+    </section>
   </div>
 {% endblock %}

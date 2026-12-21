@@ -2,7 +2,7 @@
 
 ## 1　引言
 
-本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线。人工调队、台账与排队类图及[威胁工作表](threat/README.md)按 `d3c7678` 核对。
+本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线。人工调队、台账与排队类图按 `d3c7678` 核对，入队补清与[威胁工作表](threat/README.md)按 `7827d1b` 核对。
 
 ## 2　总体架构
 
@@ -13,6 +13,18 @@
 ![目标部署拓扑](diagrams/deployment.svg)
 
 本地为 SQLite。目标部署为华为云 HTTPS 入口、Django 5.2 应用及私网 MySQL 8.0，实际拓扑、Cookie 安全标志和生产配置由 #18 验证。[组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
+
+### 部署态安全复核补充提案
+
+建议在 [#48](https://github.com/zaca7/campus-laundry/issues/48) 原清单上补查以下项目。下表依据 [12 月 17 日复核](../release/ecs/record-2026-12-17.md)和 [12 月 19 日复扫](../test/ZAP阶段报告.md)，当时部署的版本为 `b084379`。每次复核标明日期、实际部署提交、检查对象和脱敏证据。
+
+| 项目 | 已有证据 | 建议验收条件 |
+|---|---|---|
+| 主机补丁 [#68](https://github.com/zaca7/campus-laundry/issues/68) | ZAP 20020 所列 29 项已有发行版修复，但两次后续 Nginx 安全修订当时未安装，自动更新未生效 | 对照发行版安全公告和已安装软件包的完整版本，核实适用的安全修订已安装，并提供自动更新实际运行的记录。维护后复核 HTTPS 入口、应用服务和排队定时器。 |
+| 默认错误页 [#69](https://github.com/zaca7/campus-laundry/issues/69) | 默认 400、404 均缺 CSP，400 还缺防嵌入响应头。[S-15](../test/test_security_baseline.py) 对非法 Host 只断言 400，响应头断言覆盖四个正常页面 | 分别核对默认 400、404 的实际响应。保留原状态码，无堆栈或敏感信息，CSP 与业务页一致，含 `X-Frame-Options: DENY`。同步回归正常业务页，后台入口按 [#57](https://github.com/zaca7/campus-laundry/issues/57) 单列。 |
+| SSH 登录 [#55](https://github.com/zaca7/campus-laundry/issues/55) | 12 月 19 日组员已从外部[复测通过](https://github.com/zaca7/campus-laundry/issues/55#issuecomment-7869499635) | 维护后复核授权公钥可登录、密码及键盘交互认证均禁用。记录认证方式和结论，不附密钥、口令或令牌。 |
+
+[#35](https://github.com/zaca7/campus-laundry/issues/35) 的版本告警应以包修订和公告为依据，隐藏版本号不能证明补丁已安装。未修复项由负责人记录处置决定和依据，书面接受的风险与修复后复测通过的项目分开列示。
 
 ## 3　数据设计
 
@@ -30,9 +42,15 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 |---|---|
 | 账号 | `accounts:login/logout` 建立或注销会话。角色入口通过 `get_role` 判定，恰有一个业务角色才可进入相应工作台。[路由](../src/accounts/urls.py) · [角色](../src/accounts/roles.py) |
 | 设备 | `inventory:device_list` 按角色筛选。`device_operation` 通过 `operate_device` 锁设备、核验楼栋、改变状态并写审计。后勤通过 `device_create` 登记设备并写审计（新设备沿用全局默认排队参数），通过 `device_defaults` 维护全局默认值，通过 `manager_assignments` 绑定或解除楼栋管理员。本楼管理员通过 `queue_timing` 调整单机四项参数。[视图](../src/inventory/views.py) · [服务](../src/inventory/services.py) |
-| 排队 | `queues:join/cancel` 接收 POST。入队先锁学生再锁在线设备，重查有效记录、队长、设备状态与营业时段后写 WAITING。取消仅处理本人 WAITING。`queues:transfer` 供后勤与楼栋管理员把等待中的记录排到目标设备队尾：先锁学生，再按主键顺序锁两台设备，核验两端的楼栋授权，结算到期记录后按入队条件复核目标，同事务写入调队操作与通知。[路由](../src/queues/urls.py) · [服务](../src/queues/services.py) |
+| 排队 | `queues:join/cancel` 接收 POST。入队按下述顺序处理。取消仅处理本人 WAITING。`queues:transfer` 供后勤与楼栋管理员把等待中的记录排到目标设备队尾：先锁学生，再按主键顺序锁两台设备，核验两端的楼栋授权，结算到期记录后按入队条件复核目标，同事务写入调队操作与通知。[路由](../src/queues/urls.py) · [服务](../src/queues/services.py) |
 | 调度与通知 | `queues` 处理叫号、确认、检修、腾空、尾窗和关门清队。通知按排队操作去重，通过记录归属限定读者。[服务](../src/queues/services.py) · [视图](../src/queues/views.py) |
 | 审计 | 设备动作与 DeviceOperation 同事务。`inventory:device_audit` 按授权展示设备或队列日志，`inventory:device_queue` 列出设备的等待记录与可调入的设备。调队后记录归目标设备所有，调出方的队列日志仍可查到该次调队；管理员看不到未授权楼栋的设备名称。[数据模型](../src/inventory/models.py) |
+
+**入队前补做停运清队（[#71](https://github.com/zaca7/campus-laundry/issues/71)，F-22）**　`join_queue` 在同一事务中执行以下步骤。
+
+1. 先锁学生，查找其等待或已叫号记录所在的设备。将原设备和目标设备去重，按主键顺序加锁。目标不存在或已下线时返回 404。
+2. 若两台设备不同，先对原设备执行 `clear_closed_queue`。目标设备统一由 `_settle_waiting_queue` 补清并处理过号。仅取消停运时应清的候排记录，保留停运后恢复或调入的记录。
+3. 重查个人名额及目标时段、状态和容量。符合条件才新建 WAITING 记录，叫号由后续调度推进。[回归用例](../test/test_queue_notifications.py)
 
 ![登录成功与失败时序](diagrams/login-sequence.svg)
 
@@ -70,4 +88,4 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ## 6　错误处理与日志
 
-未登录进入业务页跳转登录；管理越权返回 403，本人范围内找不到待取消记录返回 404。设备筛选格式错误返回 400。队满、停运、重复入队、调队目标不合条件或当前状态不支持操作时，现有页面重定向并提示原因，原状态保留。服务端异常对用户显示通用提示；生产环境须关闭 DEBUG，登录失败及业务异常日志须脱敏。部署配置检查随 #18 归档。[中期测试证据](../test/中期测试报告.md)
+未登录进入业务页跳转登录；管理越权返回 403，本人范围内找不到待取消记录返回 404。设备筛选格式错误返回 400。队满、停运、重复入队、调队目标不合条件或当前状态不支持操作时，页面重定向并提示原因。入队被拒时不新增排队记录，已完成的停运清队和过号处理仍生效。服务端异常对用户显示通用提示；生产环境须关闭 DEBUG，登录失败及业务异常日志须脱敏。部署配置检查随 #18 归档。[中期测试证据](../test/中期测试报告.md)

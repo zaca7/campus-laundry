@@ -253,3 +253,18 @@ class DeviceDefaultsChange(models.Model):
     previous_queue_limit = models.PositiveSmallIntegerField()
     queue_limit = models.PositiveSmallIntegerField()
     changed_at = models.DateTimeField()
+
+
+class ManagerAssignmentChange(models.Model):
+    class Action(models.TextChoices):
+        GRANT = "grant", "授予"
+        REVOKE = "revoke", "解除"
+
+    operator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    manager = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    building = models.ForeignKey(Building, on_delete=models.PROTECT)
+    action = models.CharField(max_length=6, choices=Action.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]

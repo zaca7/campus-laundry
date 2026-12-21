@@ -90,3 +90,10 @@ class LoginThrottleTests(TestCase):
         self.assertFalse(rows[0].succeeded)
         self.assertTrue(rows[1].succeeded)
         self.assertEqual(rows[1].user_id, self.user.pk)
+
+    def test_login_audit_uses_last_proxy_address(self):
+        self.client.post(
+            self.url, {"username": self.user.username, "password": "wrong"},
+            HTTP_X_FORWARDED_FOR="203.0.113.7, 192.0.2.4",
+        )
+        self.assertEqual(LoginAttempt.objects.get().source_ip, "192.0.2.4")
