@@ -34,7 +34,9 @@ ROUTES = {
     "accounts:home": [], "accounts:login": [], "accounts:logout": [],
     "accounts:logistics": [], "accounts:building_manager": [], "accounts:student": [],
     "inventory:device_list": [], "inventory:device_create": [], "inventory:device_defaults": [],
-    "inventory:manager_assignments": [], "inventory:manager_assignment_remove": [ASSIGNMENT],
+        "inventory:manager_assignments": [], "inventory:manager_assignment_remove": [ASSIGNMENT],
+    "inventory:site_ledger": [], "inventory:site_entry_new": ["campus"],
+    "inventory:site_entry_edit": ["campus", DEVICE],
     "inventory:room_hours_list": [], "inventory:room_hours": [ROOM],
     "inventory:device_audit": [DEVICE], "inventory:device_queue": [DEVICE],
     "inventory:queue_timing": [DEVICE], "inventory:device_operation": [DEVICE, "report-fault"],
@@ -45,13 +47,15 @@ ROUTES = {
 STATE_CHANGING = {
     "accounts:unlock",
     "accounts:login", "accounts:logout", "inventory:device_create", "inventory:device_defaults",
-    "inventory:manager_assignments", "inventory:manager_assignment_remove", "inventory:queue_timing",
+        "inventory:manager_assignments", "inventory:manager_assignment_remove", "inventory:queue_timing",
+    "inventory:site_entry_new", "inventory:site_entry_edit",
     "inventory:room_hours", "inventory:device_operation", "queues:join", "queues:read_notification",
     "queues:cancel", "queues:confirm", "queues:transfer",
 }
 FORM_PAGES = {
     "accounts:login", "inventory:device_create", "inventory:device_defaults",
-    "inventory:manager_assignments", "inventory:queue_timing", "inventory:room_hours",
+        "inventory:manager_assignments", "inventory:queue_timing", "inventory:room_hours",
+    "inventory:site_entry_new", "inventory:site_entry_edit",
 }
 
 

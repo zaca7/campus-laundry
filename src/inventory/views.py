@@ -5,7 +5,7 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponseRedirect
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
@@ -24,8 +24,10 @@ from .forms import (
 )
 from .models import (
     Building,
+    Campus,
     BuildingManagerAssignment,
     ManagerAssignmentChange,
+    SiteLedgerChange,
     Device,
     DeviceAction,
     DeviceDefaultsChange,
@@ -43,6 +45,7 @@ from .services import (
     managed_rooms,
     operate_device,
     remove_building_manager,
+    save_ledger_entry,
     update_device_defaults,
     update_queue_timing,
     update_room_hours,
@@ -378,3 +381,48 @@ def room_hours(request, room_id):
     return render(request, "inventory/room_hours.html", {
         "room": room, "form": form, "latest_change": latest_change,
     })
+
+
+LEDGER_KIND_LABELS = {"campus": "园区", "building": "楼栋", "room": "洗衣房"}
+
+
+@login_required
+@require_safe
+def site_ledger(request):
+    if get_role(request.user) != Role.LOGISTICS:
+        raise PermissionDenied
+    campuses = Campus.objects.prefetch_related(
+        "buildings__laundry_rooms",
+    ).order_by("code", "buildings__code", "buildings__laundry_rooms__code")
+    changes = SiteLedgerChange.objects.select_related("operator").order_by("-created_at", "-pk")[:10]
+    return render(
+        request,
+        "inventory/site_ledger.html",
+        {"campuses": campuses, "changes": changes, "kind_labels": LEDGER_KIND_LABELS},
+    )
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def site_entry_form(request, kind, entry_id=None):
+    if kind not in LEDGER_KIND_LABELS:
+        raise Http404
+    if get_role(request.user) != Role.LOGISTICS:
+        raise PermissionDenied
+    title = f"{'编辑' if entry_id else '新建'}{LEDGER_KIND_LABELS[kind]}"
+    if request.method == "POST":
+        form = save_ledger_entry(request.user, kind=kind, entry_id=entry_id, data=request.POST)
+        if form.is_valid():
+            messages.success(request, f"{title}成功。")
+            return redirect("inventory:site_ledger")
+    else:
+        from .services import LEDGER_KINDS
+
+        model, form_class = LEDGER_KINDS[kind]
+        instance = get_object_or_404(model, pk=entry_id) if entry_id else model()
+        form = form_class(instance=instance)
+    return render(
+        request,
+        "inventory/site_entry_form.html",
+        {"form": form, "kind": kind, "title": title},
+    )

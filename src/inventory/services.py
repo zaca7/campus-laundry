@@ -16,11 +16,20 @@ from queues.services import (
     suspend_call_for_offline,
 )
 
-from .forms import DeviceDefaultsForm, QueueTimingForm, RoomHoursForm
+from .forms import (
+    CampusForm,
+    DeviceDefaultsForm,
+    LaundryRoomForm,
+    BuildingForm,
+    QueueTimingForm,
+    RoomHoursForm,
+)
 from .models import (
     Building,
+    Campus,
     BuildingManagerAssignment,
     ManagerAssignmentChange,
+    SiteLedgerChange,
     Device,
     DeviceAction,
     DeviceDefaults,
@@ -270,3 +279,53 @@ def update_device_defaults(user, data):
             changed_at=timezone.now(),
         )
     return defaults, form
+
+
+LEDGER_KINDS = {
+    "campus": (Campus, CampusForm),
+    "building": (Building, BuildingForm),
+    "room": (LaundryRoom, LaundryRoomForm),
+}
+
+
+def ledger_target_label(instance):
+    if isinstance(instance, Campus):
+        return f"{instance.code} {instance.name}"
+    if isinstance(instance, Building):
+        return f"{instance.campus.code} {instance.campus.name} / {instance.code} {instance.name}"
+    room = instance
+    return (
+        f"{room.building.campus.code} {room.building.campus.name}"
+        f" / {room.building.code} {room.building.name} / {room.code} {room.name}"
+    )
+
+
+@transaction.atomic
+def save_ledger_entry(user, *, kind, entry_id=None, data):
+    """后勤新建或修改园区/楼栋/洗衣房，同一事务写台账审计（#53）。
+
+    审计写入失败时整条变更回滚；编辑无变化、校验失败或越权时
+    台账不变且不新增审计。
+    """
+    if get_role(user) != Role.LOGISTICS:
+        raise PermissionDenied
+    model, form_class = LEDGER_KINDS[kind]
+    instance = get_object_or_404(model, pk=entry_id) if entry_id else model()
+    form = form_class(data, instance=instance)
+    # is_valid() 会把清洗后的值写回 instance，须先留存原值再比较
+    # （未设置外键的新实例取值会抛 RelatedObjectDoesNotExist，是 AttributeError 子类，用 default 兜住）
+    original = {name: getattr(instance, name, None) for name in form.fields}
+    if not form.is_valid():
+        return form
+    changed = [name for name, value in form.cleaned_data.items() if original[name] != value]
+    if entry_id and not changed:
+        return form
+    instance = form.save()
+    SiteLedgerChange.objects.create(
+        operator=user,
+        target=kind,
+        action=SiteLedgerChange.Action.UPDATE if entry_id else SiteLedgerChange.Action.CREATE,
+        target_id=str(instance.pk),
+        target_label=ledger_target_label(instance),
+    )
+    return form

@@ -268,3 +268,36 @@ class ManagerAssignmentChange(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+
+
+class SiteLedgerChange(models.Model):
+    """场地台账（园区/楼栋/洗衣房）建改留痕：SEC-REQ-11 / FR-02。
+
+    只追加不删除；目标行本身保存当前值，这里记录谁在何时以何种动作
+    建立或修改了哪一条，便于追溯台账数据的来源。
+    """
+
+    class Target(models.TextChoices):
+        CAMPUS = "campus", "园区"
+        BUILDING = "building", "楼栋"
+        ROOM = "room", "洗衣房"
+
+    class Action(models.TextChoices):
+        CREATE = "create", "新建"
+        UPDATE = "update", "修改"
+
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    target = models.CharField(max_length=8, choices=Target.choices)
+    action = models.CharField(max_length=6, choices=Action.choices)
+    # 三类台账主键均为 UUID，str() 含连字符共 36 字符
+    target_id = models.CharField(max_length=36)
+    target_label = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.get_target_display()}{self.get_action_display()} · {self.target_label}"

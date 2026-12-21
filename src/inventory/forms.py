@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 
 from accounts.roles import Role
 
-from .models import Building, Device, DeviceDefaults, LaundryRoom
+from .models import Building, Campus, Device, DeviceDefaults, LaundryRoom
 
 
 class BuildingChoiceField(forms.ModelChoiceField):
@@ -142,3 +142,34 @@ class RoomHoursForm(forms.Form):
             if opens_at == closes_at:
                 raise forms.ValidationError("开放时间和关门时间须不同。")
         return data
+
+
+class CampusForm(forms.ModelForm):
+    class Meta:
+        model = Campus
+        fields = ("code", "name")
+        labels = {"code": "园区代码", "name": "园区名称"}
+
+
+class BuildingForm(forms.ModelForm):
+    campus = BuildingChoiceField(
+        queryset=Campus.objects.order_by("code"), label="所属园区", empty_label="选择园区"
+    )
+
+    class Meta:
+        model = Building
+        fields = ("campus", "code", "name")
+        labels = {"code": "楼栋代码", "name": "楼栋名称"}
+
+
+class LaundryRoomForm(forms.ModelForm):
+    building = BuildingChoiceField(
+        queryset=Building.objects.select_related("campus").order_by("campus__code", "code"),
+        label="所属楼栋",
+        empty_label="选择楼栋",
+    )
+
+    class Meta:
+        model = LaundryRoom
+        fields = ("building", "code", "name")
+        labels = {"code": "洗衣房代码", "name": "洗衣房名称"}
