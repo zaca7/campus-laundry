@@ -30,6 +30,7 @@ BUSINESS_APPS = ("accounts", "inventory", "queues")
 DEVICE, ENTRY, ROOM, ASSIGNMENT = uuid4(), uuid4(), uuid4(), 1
 # 全部业务路由及其示例参数。新增路由而未登记在此处时，下面的用例会失败。
 ROUTES = {
+    "accounts:login_locks": [], "accounts:unlock": [1],
     "accounts:home": [], "accounts:login": [], "accounts:logout": [],
     "accounts:logistics": [], "accounts:building_manager": [], "accounts:student": [],
     "inventory:device_list": [], "inventory:device_create": [], "inventory:device_defaults": [],
@@ -42,6 +43,7 @@ ROUTES = {
 }
 # 接受 POST 的路由，以及其中同时以 GET 展示表单的那部分。
 STATE_CHANGING = {
+    "accounts:unlock",
     "accounts:login", "accounts:logout", "inventory:device_create", "inventory:device_defaults",
     "inventory:manager_assignments", "inventory:manager_assignment_remove", "inventory:queue_timing",
     "inventory:room_hours", "inventory:device_operation", "queues:join", "queues:read_notification",
