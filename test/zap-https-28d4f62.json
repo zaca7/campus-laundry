@@ -1,0 +1,105 @@
+{
+ "target": "https://116.63.14.96",
+ "zap_version": "2.17.1",
+ "mode": "passive（被动，无主动攻击）",
+ "scanned_at": "2026-12-21 晚",
+ "deployed_commit": "28d4f620c276ea73978fa6bbd78d92c3b054848b",
+ "summary": {
+  "high": 0,
+  "medium": 0,
+  "low": 2,
+  "informational": 5
+ },
+ "alerts": [
+  {
+   "pluginId": "10112",
+   "name": "Session Management Response Identified",
+   "risk": "Informational",
+   "confidence": "Medium",
+   "param": "campus_laundry_csrftoken",
+   "evidence": "campus_laundry_csrftoken",
+   "other": "cookie:campus_laundry_csrftoken",
+   "solution": "This is an informational alert rather than a vulnerability and so there is nothing to fix."
+  },
+  {
+   "pluginId": "10010",
+   "name": "Cookie No HttpOnly Flag",
+   "risk": "Low",
+   "confidence": "Medium",
+   "param": "campus_laundry_csrftoken",
+   "evidence": "Set-Cookie: campus_laundry_csrftoken",
+   "other": "",
+   "solution": "Ensure that the HttpOnly flag is set for all cookies."
+  },
+  {
+   "pluginId": "10109",
+   "name": "Modern Web Application",
+   "risk": "Informational",
+   "confidence": "Medium",
+   "param": "",
+   "evidence": "<script src=\"/static/accounts/sign-in.js\" defer></script>",
+   "other": "No links have been found while there are scripts, which is an indication that this is a modern web application.",
+   "solution": "This is an informational alert and so no changes are required."
+  },
+  {
+   "pluginId": "10111",
+   "name": "Authentication Request Identified",
+   "risk": "Informational",
+   "confidence": "High",
+   "param": "username",
+   "evidence": "password",
+   "other": "userParam=username\nuserValue=zap-probe\npasswordParam=password\nreferer=https://116.63.14.96/login/",
+   "solution": "This is an informational alert rather than a vulnerability and so there is nothing to fix."
+  },
+  {
+   "pluginId": "10111",
+   "name": "Authentication Request Identified",
+   "risk": "Informational",
+   "confidence": "High",
+   "param": "username",
+   "evidence": "password",
+   "other": "userParam=username\nuserValue=zap-probe\npasswordParam=password\nreferer=https://116.63.14.96/login/\ncsrfToken=csrfmiddlewaretoken",
+   "solution": "This is an informational alert rather than a vulnerability and so there is nothing to fix."
+  },
+  {
+   "pluginId": "10112",
+   "name": "Session Management Response Identified",
+   "risk": "Informational",
+   "confidence": "Medium",
+   "param": "campus_laundry_csrftoken",
+   "evidence": "campus_laundry_csrftoken",
+   "other": "cookie:campus_laundry_csrftoken",
+   "solution": "This is an informational alert rather than a vulnerability and so there is nothing to fix."
+  },
+  {
+   "pluginId": "10010",
+   "name": "Cookie No HttpOnly Flag",
+   "risk": "Low",
+   "confidence": "Medium",
+   "param": "campus_laundry_csrftoken",
+   "evidence": "Set-Cookie: campus_laundry_csrftoken",
+   "other": "",
+   "solution": "Ensure that the HttpOnly flag is set for all cookies."
+  },
+  {
+   "pluginId": "10109",
+   "name": "Modern Web Application",
+   "risk": "Informational",
+   "confidence": "Medium",
+   "param": "",
+   "evidence": "<script src=\"/static/accounts/sign-in.js\" defer></script>",
+   "other": "No links have been found while there are scripts, which is an indication that this is a modern web application.",
+   "solution": "This is an informational alert and so no changes are required."
+  },
+  {
+   "pluginId": "10031",
+   "name": "User Controllable HTML Element Attribute (Potential XSS)",
+   "risk": "Informational",
+   "confidence": "Low",
+   "param": "username",
+   "evidence": "",
+   "other": "User-controlled HTML attribute values were found. Try injecting special characters to see if XSS might be possible. The page at the following URL:\n\nhttps://116.63.14.96/login/\n\nappears to include user input in:\na(n) [input] tag [value] attribute\n\nThe user input found was:\nusername=zap-probe\n\nThe user-controlled value was:\nzap-probe",
+   "solution": "Validate all input and sanitize output it before writing to any HTML attributes."
+  }
+ ]
+}
