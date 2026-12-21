@@ -40,5 +40,5 @@
 
 ## 验证版本与范围
 
-- **主分支 `7827d1b`**　新增 [F-22 跨设备入队回归](../../test/test_queue_notifications.py)，对应 P3、T-10。本地 SQLite 发现 117 条，112 条通过，5 条行锁用例跳过。[#71 复测记录](https://github.com/zaca7/campus-laundry/issues/71#issuecomment-7869498511)显示，同一提交在云上隔离 MySQL 8.0.46 通过全部 117 条。
-- **已部署版本 `b084379`**　12 月 17 日的 93 条测试全部通过，未包含上述修复。新版部署后仍须复测 F-22 补充项、F-32、F-34 和 S-10～S-15，见 [#19](https://github.com/zaca7/campus-laundry/issues/19)、[验收矩阵](../../test/全量验收矩阵.md)和[云上复核记录](../../release/ecs/record-2026-12-17.md)。
+- **主分支 `12ec6b4`**　新增 [F-22 跨设备入队回归与对向换排并发用例](../../test/test_queue_notifications.py)，对应 P3、T-10。本地 SQLite 发现 118 条，112 条通过，6 条行锁用例跳过；2026-12-20 部署后在云上隔离 MySQL 8.0.46 复测，118 条全部通过、0 条跳过，见 [#19](https://github.com/zaca7/campus-laundry/issues/19)、[验收矩阵](../../test/全量验收矩阵.md)和[部署记录](../../release/ecs/record-2026-12-20.md)。
+- **历史部署版本 `b084379`**　12 月 17 日的 93 条测试全部通过，未包含上述修复；该版本已被 `12ec6b4` 取代，F-22 补充项、F-32、F-34 和 S-10～S-15 的目标环境复测已于 12 月 20 日完成，另见[云上复核记录](../../release/ecs/record-2026-12-17.md)。
