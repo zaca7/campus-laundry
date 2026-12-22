@@ -42,6 +42,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 | 模块 | 入口、职责与当前边界 |
 |---|---|
 | 账号 | `accounts:login/logout` 建立或注销会话。角色入口通过 `get_role` 判定，恰有一个业务角色才可进入相应工作台。[路由](../src/accounts/urls.py) · [角色](../src/accounts/roles.py) |
+| 场地台账 | 后勤通过 `inventory:site_ledger` 查看台账，`site_entry_new`、`site_entry_edit` 接收建改表单。`site_ledger_history` 按当前授权展示历史。[路由](../src/inventory/urls.py) · [视图](../src/inventory/views.py) |
 | 设备 | `inventory:device_list` 按角色筛选。`device_operation` 通过 `operate_device` 锁设备、核验楼栋、改变状态并写审计。后勤通过 `device_create` 登记设备并写审计（新设备沿用全局默认排队参数），通过 `device_defaults` 维护全局默认值，通过 `manager_assignments` 绑定或解除楼栋管理员。本楼管理员通过 `queue_timing` 调整单机四项参数。[视图](../src/inventory/views.py) · [服务](../src/inventory/services.py) |
 | 排队 | `queues:join/cancel` 接收 POST。入队按下述顺序处理。取消仅处理本人 WAITING。`queues:transfer` 供后勤与楼栋管理员把等待中的记录排到目标设备队尾：先锁学生，再按主键顺序锁两台设备，核验两端的楼栋授权，结算到期记录后按入队条件复核目标，同事务写入调队操作与通知。[路由](../src/queues/urls.py) · [服务](../src/queues/services.py) |
 | 调度与通知 | `queues` 处理叫号、确认、检修、腾空、尾窗和关门清队。通知按排队操作去重，通过记录归属限定读者。[服务](../src/queues/services.py) · [视图](../src/queues/views.py) |
@@ -67,19 +68,19 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ### 场地台账审计（已实现，#53）
 
-已按组长 2026-12-21 确认的口径实现：架构为 inventory 应用内 `SiteLedgerChange` 单表（迁移 `inventory/0009`），before/after 快照与按楼栋隔离可见的设计吸收 PR #82。
+**12 月 21 日设计变更**　按 [#53 决议](https://github.com/zaca7/campus-laundry/issues/53)，在 inventory 内以 `SiteLedgerChange` 单表保存快照（[迁移 0009](../src/inventory/migrations/0009_siteledgerchange.py)）。沿用 #82 的设计，分别核对变更前后两侧的楼栋授权。[#86](https://github.com/zaca7/campus-laundry/pull/86) 补充编辑行锁。
 
 | 场景 | 规则（FR-02、FR-09，SEC-REQ-03、07、11，T-02、06、08） |
 |---|---|
-| 新增或编辑 | 仅后勤可建改三类台账（「场地台账」页，无删除入口）。每次实际变更在同一事务写一条审计，审计失败则整体回滚。无变化、校验失败或越权时，台账不变且不新增成功记录。 |
+| 新增或编辑 | 仅后勤可建改，无删除入口。编辑时 [save_ledger_entry](../src/inventory/services.py) 先锁定目标行，再读取改前快照并校验表单。实际变更与审计同事务提交，审计失败整体回滚。未变化、校验失败或越权均不写入。 |
 | 追溯 | 保存操作者、服务端时间、动作、对象类别与 UUID，以及代码、名称、直接上级 UUID 的改前/改后快照；另存改前/改后所属楼栋索引列，用于按楼栋过滤。新增时改前为空，园区无上级。修改营业时段仍由 `RoomHoursChange` 记录。 |
 | 查询 | 后勤在「台账历史」页查全部；学生不可查（403）。楼栋管理员仅见涉及已授权楼栋的条目，改前/改后按授权侧逐一脱敏。 |
 
-**验收与回归（本地已通过，云上复测随下次部署）**
+**验收与回归**　按 [#53 复测记录](https://github.com/zaca7/campus-laundry/issues/53#issuecomment-7911434979)，`28d4f62` 在云上隔离 MySQL 通过[台账回归](../test/test_site_ledger.py)，并发编辑同一园区时，第二条记录的改前快照等于第一条的改后快照。
 
 - F-35：后勤依次新增园区、楼栋和洗衣房各留一条 `create` 审计，编辑留快照；代码违反[对应层级唯一约束](设备模型数据字典.md)被表单拒绝且不落审计；审计写入失败时回读台账原值和审计条数均不变。
 - S-16：未登录 GET 跳转、已登录非后勤访问台账页或提交变更返回 403、GET 不写入（安全基线 S-10/S-13 路由清单覆盖）。
-- S-17：洗衣房换楼时，仅获 A 楼授权的管理员可读改前快照、改后侧脱敏；未授权楼栋与园区级条目整体不可见。楼栋授权绑定本身不变。
+- S-17　洗衣房由 A 楼移至 B 楼后，原楼栋授权绑定不变。仅获 A 楼授权者失去该房设备的管理权，只见改前快照。授权改为仅 B 楼后只见改后快照，撤销全部授权后整条不可见。园区级条目仅后勤可见。
 
 ## 5　安全设计
 
