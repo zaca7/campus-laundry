@@ -1,9 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, time, timedelta
 from threading import Barrier
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.core.management import call_command
 from django.db import IntegrityError, connections, transaction
 from django.test import Client, TestCase, TransactionTestCase, skipUnlessDBFeature
@@ -19,6 +21,12 @@ from .test_queue import account, equipment, join_url
 
 def at(moment):
     return patch("django.utils.timezone.now", return_value=moment)
+
+
+@contextmanager
+def session_at(moment):
+    with at(moment), patch("accounts.sessions.time", return_value=moment.timestamp()):
+        yield
 
 
 def confirm_url(entry):
@@ -187,6 +195,55 @@ class QueueStateMachineTests(TestCase):
                 self.client.post(confirm_url(entry), {"call_id": entry.call_id}, follow=True),
                 "已确认使用",
             )
+
+    def assert_call_survives_session_end(self, *, logout):
+        # F-02、F-12、F-13：登录期限和叫号期限独立计时。
+        with session_at(self.start):
+            self.client.force_login(self.student)
+            cookie = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+        called_at = self.start + timedelta(hours=1, minutes=55)
+        with session_at(called_at):
+            entry = self.join(self.student)
+            advance_device_queue(self.first.pk)
+            entry.refresh_from_db()
+            self.assertEqual(entry.state, QueueState.CALLED)
+            call_id, deadline = entry.call_id, entry.confirm_by
+            if logout:
+                self.assertEqual(self.client.post(reverse("accounts:logout")).status_code, 302)
+                self.client.cookies[settings.SESSION_COOKIE_NAME] = cookie
+
+        retry_at = called_at + timedelta(minutes=1) if logout else self.start + timedelta(hours=2)
+        with session_at(retry_at):
+            url = confirm_url(entry)
+            response = self.client.post(url, {"call_id": call_id})
+            self.assertRedirects(response, f"/login/?next={url}", fetch_redirect_response=False)
+            self.client.force_login(self.student)
+            self.assertContains(self.client.get(self.list_url), f'name="call_id" value="{call_id}"')
+            entry.refresh_from_db()
+            self.assertEqual(entry.state, QueueState.CALLED)
+            self.assertEqual(entry.active_student_id, self.student.pk)
+            self.assertEqual(entry.reserved_device_id, self.first.pk)
+            self.assertEqual(entry.confirm_by, deadline)
+        return entry
+
+    def test_session_timeout_allows_relogin_and_confirmation_before_original_deadline(self):
+        entry = self.assert_call_survives_session_end(logout=False)
+        with session_at(entry.confirm_by - timedelta(seconds=1)):
+            self.client.post(confirm_url(entry), {"call_id": entry.call_id})
+        entry.refresh_from_db()
+        self.assertEqual(entry.state, QueueState.IN_USE)
+
+    def test_logout_invalidates_old_cookie_and_relogin_does_not_extend_call(self):
+        entry = self.assert_call_survives_session_end(logout=True)
+        with session_at(entry.confirm_by):
+            response = self.client.post(confirm_url(entry), {"call_id": entry.call_id}, follow=True)
+            self.assertContains(response, "本次叫号已失效")
+            self.assertFalse(entry.operations.filter(action=QueueAction.CONFIRM).exists())
+            advance_device_queue(self.first.pk)
+        entry.refresh_from_db()
+        self.assertEqual(entry.state, QueueState.EXPIRED)
+        self.assertIsNone(entry.active_student_id)
+        self.assertIsNone(entry.reserved_device_id)
 
     def test_lone_no_show_releases_personal_slot(self):
         with at(self.start):
