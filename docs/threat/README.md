@@ -26,7 +26,7 @@
 | P2、P5、P6 / D2 | Campus、Building、LaundryRoom、Device、BuildingManagerAssignment、DeviceDefaults。新登记设备沿用全局默认参数。 |
 | P3、P4、P9 / D3 | QueueEntry 记录学生、设备和当前资格，服务在锁内复核状态和期限。 |
 | P7 / D4 | QueueNotification 关联排队操作，QueueNotificationReceipt 保存首次已读时间。 |
-| P8 / D5 | DeviceOperation、QueueOperation 记录设备与排队动作，RoomHoursChange、DeviceDefaultsChange 记录时段与默认参数变更。调队的两个设备外键仅在调队时填写。 |
+| P8 / D5 | DeviceOperation、QueueOperation 记录设备与排队动作。RoomHoursChange、DeviceDefaultsChange 记录时段与默认参数变更。ManagerAssignmentChange 记录楼栋授权，仅后勤可查。SiteLedgerChange 存场地快照，管理员按当前授权分别查看改前、改后两侧。 |
 
 [设备类图](../diagrams/inventory-models.svg) · [排队类图](../diagrams/queue-model.svg) · [数据字典](../设备模型数据字典.md) · [模块设计](../SDD.md)
 
@@ -40,6 +40,7 @@
 
 ## 验证版本与范围
 
-- **12 月 21 日晚部署 `28d4f62`（终版候选）**　含 #53 场地台账与 PR #86 行锁增强，全量 144 条在云上隔离 MySQL 8.0.46 全部通过、0 条跳过（含台账并发快照链）。同晚 ZAP 2.17.1 被动复扫 HTTPS 入口，**中高危清零**，见 [ZAP 阶段报告](../../test/ZAP阶段报告.md)与 [zap-https-28d4f62.json](../../test/zap-https-28d4f62.json)。　SQLite 发现 128 条，122 条通过，6 条依赖行锁的用例跳过。#76～#80 已合入。登录锁定、绝对时限、楼栋授权审计及参数约束见[验收矩阵](../../test/全量验收矩阵.md)。新版 MySQL 与实际 HTTPS 入口待复核，范围见 [SDD](../SDD.md#部署态安全复核补充提案)。
+- **12 月 21 日晚 `28d4f62`**　[台账与安全回归](../../test/全量验收矩阵.md)共 144 条，本地 SQLite 通过 137 条、跳过 7 条行锁用例。云上隔离 MySQL 8.0.46 通过 144 条、0 跳过，含台账并发快照链（T-06）与换楼后的授权隔离（T-02）。[被动复扫](../../test/ZAP阶段报告.md)覆盖的页面无高危或中危告警。
+- **12 月 21 日白天 `49c8121`**　登录与会话、授权审计、参数范围等回归在本地 SQLite 通过 122 条、跳过 6 条，云上隔离 MySQL 通过 128 条、0 跳过。实际入口抽验和两次发布的范围见[部署记录](../../release/ecs/record-2026-12-21.md)与 [SDD](../SDD.md#部署态安全复核记录)。
 - **12 月 20 日部署 `12ec6b4`**　[F-22 跨设备入队与对向换排](../../test/test_queue_notifications.py)对应 P3、T-10。本地 SQLite 发现 118 条，112 条通过，6 条跳过。云上隔离 MySQL 8.0.46 通过 118 条，0 条跳过，见 [#19](https://github.com/zaca7/campus-laundry/issues/19)和[部署记录](../../release/ecs/record-2026-12-20.md)。
 - **历史部署版本 `b084379`**　12 月 17 日的 93 条测试全部通过，该版本已被 `12ec6b4` 取代。F-22 补充项、F-32、F-34 和 S-10～S-15 的原有范围已于 12 月 20 日复测，12 月 17 日证据见[云上复核记录](../../release/ecs/record-2026-12-17.md)。

@@ -10,22 +10,22 @@
 
 ![组件与依赖](diagrams/components.svg)
 
-![目标部署拓扑](diagrams/deployment.svg)
+![部署拓扑](diagrams/deployment.svg)
 
-本地为 SQLite。目标部署为华为云 ECS 单机：Nginx 以 HTTPS 443 终止 TLS，经 Unix socket 转发给 Gunicorn 运行的 Django 5.2 应用，MySQL 8.0 同机仅监听回环。实际拓扑、Cookie 安全标志与生产配置已于 12-15 起多轮部署实测（[部署记录](../release/ecs/record-2026-12-21.md)），部署细节见[部署手册](部署手册.md)。[组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
+本地使用 SQLite。华为云测试环境在同一台 ECS 上运行 Nginx、Gunicorn、Django 5.2 和 MySQL 8.0。Nginx 终止 HTTPS，MySQL 仅监听本机回环地址。[部署手册](部署手册.md) · [组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
 
-### 部署态安全复核补充提案
+### 部署态安全复核记录
 
-[#48](https://github.com/zaca7/campus-laundry/issues/48) 复核须注明日期、部署提交、入口与脱敏证据。下表各项已随 12 月 20/21 日的三轮部署（`12ec6b4`、`49c8121`、`28d4f62`）逐项实测复核，结论见 [部署记录](../release/ecs/record-2026-12-21.md)、[ZAP 复扫](../test/ZAP阶段报告.md)与 [部署手册](部署手册.md)第 8 节。
+[#48 复核结论](https://github.com/zaca7/campus-laundry/issues/48#issuecomment-7911440092)依据 [12 月 20 日维护记录](../release/ecs/record-2026-12-20.md)与 [12 月 21 日两次部署记录](../release/ecs/record-2026-12-21.md)。下表区分应用测试、实际 HTTPS 响应与代理配置。
 
-| 项目 | 证据与实现 | 复核结果（12-20/21 实测） |
+| 项目 | 设计与变更 | 已归档证据 |
 |---|---|---|
-| 主机与 SSH（#55、#68） | [公钥登录已复测](https://github.com/zaca7/campus-laundry/issues/55#issuecomment-7869499635)。12 月 20 日已更新系统、启用自动安全更新，重启后复核了 HTTPS、应用与定时器 | 12-20 更新后 279→0 包、自动安全更新启用；12-21 晚 ZAP 复扫 20020 不再出现 |
-| 来源与限速（#56、#62） | 单层可信代理以对端地址覆写 `X-Forwarded-For`。应用取最右地址，缺失时用 `REMOTE_ADDR`。示例对 `/login/` 按 IP 限速 10 次/分钟，突发 5 | 已实测：伪造 XFF 落库为真实出口地址（测试行已删）、`/login/` 连发 12 次 6 个 429、`Server: nginx` 无版本号、TLS 1.1 握手被拒 |
-| 管理入口（#57） | [Django 路由](../src/config/urls.py)移除 admin，保留应用与迁移。代理另对 `/admin/` 返回 404 | 已实测：两层均 404；ZAP 复扫确认 10038 归零（拦截页已补 CSP/XFO/HSTS） |
-| 默认错误页（#69、S-15） | [最外层中间件](../src/config/middleware.py)为未匹配路由的 HTML 400、404 补业务 CSP 和 `X-Frame-Options: DENY`，保留已有头 | 核对非法 Host、缺失路径与正常页的状态码、响应头及错误信息，确认无重复策略和敏感信息；12-21 晚复扫确认错误页 CSP 正常、无新增告警。[应用层回归](../test/test_content_security_policy.py) |
+| 主机与 SSH（#55、#68） | 仅公钥登录，更新系统并启用自动安全更新 | [公钥登录复测](https://github.com/zaca7/campus-laundry/issues/55#issuecomment-7869499635)通过。12 月 20 日重启后复核了 HTTPS、应用与推进定时器 |
+| 来源与限速（#56、#62） | 入口覆写 `X-Forwarded-For`。应用取最右地址，缺失时用 `REMOTE_ADDR`。登录入口按 IP 每分钟 10 次，突发 5 | `49c8121` 线上审计记录真实出口地址，12 次连续请求中 6 次返回 429。响应头隐藏版本号。TLS 1.2/1.3 为[配置要求](../release/ecs/nginx.conf.example)，客户端的 TLS 1.1 报错不足以证明服务端拒绝旧协议 |
+| 管理入口（#57） | [Django 移除管理路由](../src/config/urls.py)，代理拦截 `/admin/` | `49c8121` 线上 `/admin/`、`/admin/login/` 均为 404。`28d4f62` 发布当晚，Nginx 为拦截页补齐 CSP、X-Frame-Options 和 HSTS |
+| 默认错误页（#69、S-15） | [最外层中间件](../src/config/middleware.py)为未匹配路由的 HTML 400、404 补业务 CSP 和 `X-Frame-Options: DENY`，保留已有头 | `49c8121` 线上抽验默认 404。非法 Host 的 400 与默认 404 另有[应用层断言](../test/test_content_security_policy.py) |
 
-[#35](https://github.com/zaca7/campus-laundry/issues/35) 的实际告警变化以同版本[复扫报告](../test/ZAP阶段报告.md)为准。
+[#35 被动复扫](../test/ZAP阶段报告.md)在 `28d4f62` 的覆盖范围内记录高危 0、中危 0。静态资源响应头当晚已补齐。CSRF Cookie 缺少 HttpOnly 的低危告警按[部署手册 §8](部署手册.md)记录为已接受。
 
 ## 3　数据设计
 
@@ -58,7 +58,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ![登录锁定、后勤解锁与会话到期](diagrams/login-sequence.svg)
 
-- **按账号锁定**　[登录表单](../src/accounts/forms.py)在认证前查[有效锁定](../src/accounts/login_security.py)。连续第 5 次失败标记 `triggers_lock`。锁定有效期内（最长 600 秒）拦截尝试并标记 `locked_out`，不校验凭据、不延时。登录成功或解锁后重新计数。组长已在 #58 接受同一账号可能反复被锁的风险。#62 的入口限速须另行复核。
+- **按账号锁定**　[登录表单](../src/accounts/forms.py)在认证前查[有效锁定](../src/accounts/login_security.py)。连续第 5 次失败标记 `triggers_lock`。锁定有效期内（最长 600 秒）拦截尝试并标记 `locked_out`，不校验凭据、不延时。登录成功或解锁后重新计数。组长已在 #58 接受同一账号可能反复被锁的风险。#62 按来源 IP 限速，实测见[部署态安全复核记录](#部署态安全复核记录)。
 - **后勤解锁**　仅后勤可在 `accounts:login_locks` 查看当前锁定和近 24 小时触发事件。`accounts:unlock` 要求 POST 和 CSRF，只更新指定且仍有效的 [LoginAttempt](../src/accounts/models.py)，在该账号事件上写入 `unlocked_by`、`unlocked_at`。重复提交不影响下一次锁定。[视图](../src/accounts/views.py) · [迁移 0003](../src/accounts/migrations/0003_login_lock_events.py)
 - **绝对时限**　[会话中间件](../src/accounts/sessions.py)按登录信号写入的 `logged_in_at` 计时，访问不续期。起点缺失或已满 7200 秒时先注销，再由视图鉴权。到期或退出不改变排队资格和期限。请求进入时身份有效且命中 accounts、inventory、queues 路由的响应均加 `Cache-Control: no-store`。
 
@@ -106,4 +106,4 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ## 6　错误处理与日志
 
-未登录进入业务页跳转登录；管理越权返回 403，本人范围内找不到待取消记录返回 404。设备筛选格式错误返回 400。队满、停运、重复入队、调队目标不合条件或当前状态不支持操作时，页面重定向并提示原因。入队被拒时不新增排队记录，已完成的停运清队和过号处理仍生效。服务端异常对用户显示通用提示；生产环境须关闭 DEBUG，登录失败及业务异常日志须脱敏。部署配置检查随 #18 归档。[中期测试证据](../test/中期测试报告.md)
+未登录进入业务页跳转登录；管理越权返回 403，本人范围内找不到待取消记录返回 404。设备筛选格式错误返回 400。队满、停运、重复入队、调队目标不合条件或当前状态不支持操作时，页面重定向并提示原因。入队被拒时不新增排队记录，已完成的停运清队和过号处理仍生效。服务端异常对用户显示通用提示；生产环境须关闭 DEBUG，登录失败及业务异常日志须脱敏。部署检查结果见[发布记录](../release/ecs/record-2026-12-21.md)。
