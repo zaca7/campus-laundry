@@ -59,7 +59,13 @@ async function refreshStatus() {
     if (response.status === 401 || response.status === 403) {
       stopped = true;
       stopPolling();
-      setStatus("自动更新已停止，请刷新页面重新登录。");
+      // 楼栋授权可能已解除，旧筛选选项和操作表单也随结果一起移除。
+      for (const block of document.querySelectorAll(".inventory-filter, [data-auto-refresh]")) {
+        block.remove();
+      }
+      setStatus(response.status === 403
+        ? "当前查看权限已变更，请返回工作台重新选择设备。"
+        : "自动更新已停止，请刷新页面重新登录。");
       return;
     }
     if (!response.ok) {
