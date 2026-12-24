@@ -16,12 +16,12 @@
 
 ### 部署态安全复核记录
 
-[#48 复核结论](https://github.com/zaca7/campus-laundry/issues/48#issuecomment-7911440092)依据 [12 月 20 日维护记录](../release/ecs/record-2026-12-20.md)与 [12 月 21 日两次部署记录](../release/ecs/record-2026-12-21.md)。下表区分应用测试、实际 HTTPS 响应与代理配置。
+[#48 复核结论](https://github.com/zaca7/campus-laundry/issues/48#issuecomment-7911440092)依据 [12 月 20 日维护记录](../release/ecs/record-2026-12-20.md)、[12 月 21 日两次部署记录](../release/ecs/record-2026-12-21.md)与 [12 月 24 日修复发布记录](../release/ecs/record-2026-12-24.md)。下表区分应用测试、实际 HTTPS 响应与代理配置。
 
 | 项目 | 设计与变更 | 已归档证据 |
 |---|---|---|
 | 主机与 SSH（#55、#68） | 仅公钥登录，更新系统并启用自动安全更新 | [公钥登录复测](https://github.com/zaca7/campus-laundry/issues/55#issuecomment-7869499635)通过。12 月 20 日重启后复核了 HTTPS、应用与推进定时器 |
-| 来源与限速（#56、#62） | 入口覆写 `X-Forwarded-For`。应用取最右地址，缺失时用 `REMOTE_ADDR`。登录入口按 IP 每分钟 10 次，突发 5 | `49c8121` 线上审计记录真实出口地址，12 次连续请求中 6 次返回 429。响应头隐藏版本号。TLS 1.2/1.3 为[配置要求](../release/ecs/nginx.conf.example)，客户端的 TLS 1.1 报错不足以证明服务端拒绝旧协议 |
+| 来源与限速（#56、#62） | 入口覆写 `X-Forwarded-For`。应用取最右地址，缺失时用 `REMOTE_ADDR`。登录入口按 IP 每分钟 10 次，突发 5 | `49c8121` 线上审计记录真实出口地址，12 次连续请求中 6 次返回 429。响应头隐藏版本号。12-24 已将 `/etc/nginx/nginx.conf` http 级 `ssl_protocols` 原位改为 TLSv1.2 TLSv1.3 并 reload，`nginx -T` 两处声明一致；外部 TLS 1.1 客户端报 no protocols available，TLS 1.2 握手正常（[12-24 记录](../release/ecs/record-2026-12-24.md)） |
 | 管理入口（#57） | [Django 移除管理路由](../src/config/urls.py)，代理拦截 `/admin/` | `49c8121` 线上 `/admin/`、`/admin/login/` 均为 404。`28d4f62` 发布当晚，Nginx 为拦截页补齐 CSP、X-Frame-Options 和 HSTS |
 | 默认错误页（#69、S-15） | [最外层中间件](../src/config/middleware.py)为未匹配路由的 HTML 400、404 补业务 CSP 和 `X-Frame-Options: DENY`，保留已有头 | `49c8121` 线上抽验默认 404。非法 Host 的 400 与默认 404 另有[应用层断言](../test/test_content_security_policy.py) |
 
@@ -76,7 +76,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 | 追溯 | 保存操作者、服务端时间、动作、对象类别与 UUID，以及代码、名称、直接上级 UUID 的改前/改后快照；另存改前/改后所属楼栋索引列，用于按楼栋过滤。新增时改前为空，园区无上级。修改营业时段仍由 `RoomHoursChange` 记录。 |
 | 查询 | 后勤在「台账历史」页查全部；学生不可查（403）。楼栋管理员仅见涉及已授权楼栋的条目，改前/改后按授权侧逐一脱敏。 |
 
-**验收与回归**　按 [#53 复测记录](https://github.com/zaca7/campus-laundry/issues/53#issuecomment-7911434979)，`28d4f62` 在云上隔离 MySQL 通过[台账回归](../test/test_site_ledger.py)，并发编辑同一园区时，第二条记录的改前快照等于第一条的改后快照。
+**验收与回归**　按 [#53 复测记录](https://github.com/zaca7/campus-laundry/issues/53#issuecomment-7911434979)，`28d4f62` 在云上隔离 MySQL 通过[台账回归](../test/test_site_ledger.py)，并发编辑同一园区时，第二条记录的改前快照等于第一条的改后快照。`7031bcd` 修复了楼栋新建/编辑页的园区下拉字段类型（`0e0fff4`），并补充三类表单页与全角色全页面渲染回归；12-24 云上 148 条复测通过（[12-24 记录](../release/ecs/record-2026-12-24.md)）。
 
 - F-35：后勤依次新增园区、楼栋和洗衣房各留一条 `create` 审计，编辑留快照；代码违反[对应层级唯一约束](设备模型数据字典.md)被表单拒绝且不落审计；审计写入失败时回读台账原值和审计条数均不变。
 - S-16：未登录 GET 跳转、已登录非后勤访问台账页或提交变更返回 403、GET 不写入（安全基线 S-10/S-13 路由清单覆盖）。

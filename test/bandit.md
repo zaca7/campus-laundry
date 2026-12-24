@@ -59,3 +59,7 @@ python -m bandit -r src/ -f html -o test/bandit.html
 ## 终版复扫（2026-12-21，`28d4f62`）
 
 部署台账批后，在终版候选 `main@28d4f62` 的 `git archive` 解包上重跑（bandit==1.9.4，`-r src/ -lll`）：**57 个 .py 文件、2836 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（相对 12-21 早的 0034512 扫描新增台账入口与审计模型两个文件，仍无任何告警）。[该次扫描的 HTML 报告](https://github.com/zaca7/campus-laundry/blob/main/test/bandit.html)由同一命令重新生成。
+
+## 终版候选复扫（2026-12-24，`7031bcd`）
+
+楼栋表单修复提交 `0e0fff4` 合入后，在 `main@7031bcd` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**57 个 .py 文件、2836 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（较 `28d4f62` 仅 `src/inventory/forms.py` 改动 1 行字段类型与 1 行注释，文件数与有效代码行数不变）。[HTML 报告](bandit.html)已用同一命令重新生成。
