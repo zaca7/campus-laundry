@@ -2,7 +2,7 @@
 
 ## 1　引言
 
-本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线；人工调队、台账与排队类图、入队补清与[威胁工作表](threat/README.md)已按当前实现 `9605fca`（含后勤账号管理新建功能与 `accounts/0004–0005`，业务代码同 `fc785ae` 并移除重置口令）复核（accounts 迁移 0001–0005；inventory 迁移 0001–0009、queues 0001–0005；queues 0005 仅更新队列动作枚举，新增 `finish-use`；accounts 0005 仅移除 `AccountChange.action` 的 `reset-password` 选项）。
+本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线；人工调队、台账与排队类图、入队补清与[威胁工作表](threat/README.md)已按当前实现 `c5e95ce`（含后勤账号管理新建功能、按角色分组展示与 `accounts/0004–0005`，重置口令已移除）复核（accounts 迁移 0001–0005；inventory 迁移 0001–0009、queues 0001–0005；queues 0005 仅更新队列动作枚举，新增 `finish-use`；accounts 0005 仅移除 `AccountChange.action` 的 `reset-password` 选项）。
 
 ## 2　总体架构
 
@@ -64,7 +64,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 - **后勤解锁**　仅后勤可在 `accounts:login_locks` 查看当前锁定和近 24 小时触发事件。`accounts:unlock` 要求 POST 和 CSRF，只更新指定且仍有效的 [LoginAttempt](../src/accounts/models.py)，在该账号事件上写入 `unlocked_by`、`unlocked_at`。重复提交不影响下一次锁定。[视图](../src/accounts/views.py) · [迁移 0003](../src/accounts/migrations/0003_login_lock_events.py)
 - **绝对时限**　[会话中间件](../src/accounts/sessions.py)按登录信号写入的 `logged_in_at` 计时，访问不续期。起点缺失或已满 7200 秒时先注销，再由视图鉴权。到期或退出不改变排队资格和期限。请求进入时身份有效且命中 accounts、inventory、queues 路由的响应均加 `Cache-Control: no-store`。
 - **本人改密**　[PasswordChangeView](../src/accounts/views.py) 在已登录、POST 与 CSRF 校验后由 [PasswordChangeForm](../src/accounts/forms.py) 复核旧密码并跑四项密码强度校验；成功后写入口令哈希、轮换当前会话键使其他已登录会话失效，再重定向工作台并提示。Nginx 对 `/password/change/` 复用 `la_login` 限速区（10 次/分钟、突发 5）。[页面](../src/accounts/templates/accounts/password_change.html) · [测试](../test/test_password_change.py)
-- **账号管理**　仅后勤在 `accounts:account_list` 新建楼栋管理员或学生账号。表单校验用户名唯一（忽略大小写）与四项密码强度；[服务](../src/accounts/services.py)在事务内创建用户并绑定唯一角色组（禁止后勤、staff 与超级用户），并写入 [AccountChange](../src/accounts/models.py)（不存口令）。非后勤 403，写操作须 POST + CSRF；无网页重置口令、停用或删除入口。[视图](../src/accounts/views.py) · [迁移 0004](../src/accounts/migrations/0004_accountchange.py) / [0005](../src/accounts/migrations/0005_alter_accountchange_action.py) · [测试](../test/test_account_management.py)
+- **账号管理**　仅后勤在 `accounts:account_list` 新建楼栋管理员或学生账号。表单校验用户名唯一（忽略大小写）与四项密码强度；[服务](../src/accounts/services.py)在事务内创建用户并绑定唯一角色组（禁止后勤、staff 与超级用户），并写入 [AccountChange](../src/accounts/models.py)（不存口令）。非后勤 403，写操作须 POST + CSRF；现有账号按楼栋管理员、学生分组展示；无网页重置口令、停用或删除入口。[视图](../src/accounts/views.py) · [迁移 0004](../src/accounts/migrations/0004_accountchange.py) / [0005](../src/accounts/migrations/0005_alter_accountchange_action.py) · [测试](../test/test_account_management.py)
 
 ![到号确认的目标时序](diagrams/confirm-sequence.svg)
 
