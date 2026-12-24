@@ -124,6 +124,20 @@ class AccountManagementTests(TestCase):
         self.assertContains(page, "授权楼栋")
         self.assertContains(page, "主校区")
         self.assertContains(page, "宿舍甲栋")
+        html = page.content.decode()
+        manager_start = html.index('id="account-group-building_manager"')
+        student_start = html.index('id="account-group-student"')
+        self.assertLess(manager_start, student_start)
+        manager_block = html[manager_start:html.index("</section>", manager_start)]
+        student_block = html[student_start:html.index("</section>", student_start)]
+        self.assertIn("manager", manager_block)
+        self.assertIn("new_manager", manager_block)
+        self.assertIn("楼栋管理员", manager_block)
+        self.assertNotIn("student", manager_block)
+        self.assertIn("student", student_block)
+        self.assertIn("new_student", student_block)
+        self.assertIn("学生", student_block)
+        self.assertNotIn("new_manager", student_block)
 
     def test_only_logistics_can_manage_accounts(self):
         # S-13 / S-10：非后勤 403，匿名跳登录

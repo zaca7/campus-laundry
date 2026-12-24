@@ -340,9 +340,19 @@ h2 {
   background: var(--surface);
 }
 
-.account-card h3 {
+.account-card h4 {
   margin: 0;
   font-size: 1.05rem;
+}
+
+.account-group {
+  margin-block-start: 1.5rem;
+}
+
+.account-group > h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--muted);
 }
 
 .account-card p {

@@ -43,28 +43,31 @@
 
     <section aria-labelledby="existing-accounts-title">
       <h2 id="existing-accounts-title">现有账号</h2>
-      {% if rows %}
-        <ul class="account-list" role="list">
-          {% for row in rows %}
-            <li class="account-card">
-              <div>
-                <h3>{{ row.account.get_username }}</h3>
-                <p>
-                  {{ row.role_label }}
-                  {% if row.buildings %}
-                    · 授权楼栋：
-                    {% for building in row.buildings %}
-                      {{ building.campus.name }} · {{ building.name }}{% if not forloop.last %}、{% endif %}
-                    {% endfor %}
-                  {% endif %}
-                </p>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="inventory-empty">暂无楼栋管理员或学生账号。</p>
-      {% endif %}
+      {% for group in account_groups %}
+        <section class="account-group" aria-labelledby="account-group-{{ group.role.value }}">
+          <h3 id="account-group-{{ group.role.value }}">{{ group.label }}（{{ group.rows|length }}）</h3>
+          {% if group.rows %}
+            <ul class="account-list" role="list">
+              {% for row in group.rows %}
+                <li class="account-card">
+                  <div>
+                    <h4>{{ row.account.get_username }}</h4>
+                    {% if row.buildings %}
+                      <p>授权楼栋：
+                        {% for building in row.buildings %}
+                          {{ building.campus.name }} · {{ building.name }}{% if not forloop.last %}、{% endif %}
+                        {% endfor %}
+                      </p>
+                    {% endif %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="inventory-empty">暂无{{ group.label }}账号。</p>
+          {% endif %}
+        </section>
+      {% endfor %}
     </section>
 
     <section aria-labelledby="account-history-title">
@@ -74,7 +77,7 @@
           {% for change in history %}
             <li class="account-card">
               <div>
-                <h3>{{ change.get_action_display }} · {{ change.target.get_username }}</h3>
+                <h4>{{ change.get_action_display }} · {{ change.target.get_username }}</h4>
                 <p>角色 {{ change.get_role_display }} · 操作人 {{ change.actor.get_username }} · {{ change.created_at|date:"Y-m-d H:i:s" }}</p>
               </div>
             </li>

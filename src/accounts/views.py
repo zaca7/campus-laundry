@@ -101,21 +101,26 @@ def account_list(request):
     accounts = managed_accounts_queryset().prefetch_related(
         "groups", "building_manager_assignments__building__campus"
     ).order_by("username")
-    rows = []
+    rows_by_role = {role: [] for role in MANAGED_ROLES}
     for account in accounts:
-        role_names = [group.name for group in account.groups.all() if group.name in managed_values]
-        rows.append({
-            "account": account,
-            "role_label": "、".join(Role(name).label for name in role_names),
-            "buildings": [
-                assignment.building
-                for assignment in account.building_manager_assignments.all()
-            ],
-        })
+        buildings = [
+            assignment.building
+            for assignment in account.building_manager_assignments.all()
+        ]
+        for group in account.groups.all():
+            if group.name in managed_values:
+                rows_by_role[Role(group.name)].append({
+                    "account": account,
+                    "buildings": buildings,
+                })
+    account_groups = [
+        {"role": role, "label": role.label, "rows": rows_by_role[role]}
+        for role in MANAGED_ROLES
+    ]
     history = AccountChange.objects.select_related("actor", "target")
     return render(
         request,
         "accounts/account_list.html",
-        {"form": form, "rows": rows, "history": history},
+        {"form": form, "account_groups": account_groups, "history": history},
     )
 
