@@ -4,6 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from .importing import parse_account_csv
 from .login_security import (
     lockout_state,
     record_login_attempt,
@@ -61,6 +62,26 @@ class AccountCreateForm(forms.Form):
             except ValidationError as error:
                 self.add_error("password1", error)
         return cleaned_data
+
+
+class AccountImportForm(forms.Form):
+    csv_file = forms.FileField(
+        label="账号 CSV 文件",
+        widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv"}),
+        help_text=(
+            "UTF-8 编码，首行为 username,role,password；角色填 manager 或 student；"
+            "单次最多 50 个账号。任意一行有误会整批不导入。"
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.account_rows = []
+
+    def clean_csv_file(self):
+        uploaded_file = self.cleaned_data["csv_file"]
+        self.account_rows = parse_account_csv(uploaded_file)
+        return uploaded_file
 
 
 class SignInForm(AuthenticationForm):

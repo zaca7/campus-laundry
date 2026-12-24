@@ -14,7 +14,7 @@
     <a href="{% url 'accounts:logistics' %}">返回后勤工作台</a>
     <h1 id="account-list-title">账号管理</h1>
     <p class="account-intro">
-      创建楼栋管理员或学生账号。楼栋管理员创建后，可到
+      创建楼栋管理员或学生账号，或通过 CSV 批量导入。楼栋管理员创建后，可到
       <a href="{% url 'inventory:manager_assignments' %}">楼栋授权</a>页面绑定楼栋。
     </p>
 
@@ -38,6 +38,30 @@
           </div>
         {% endfor %}
         <button class="button button-primary" type="submit">新建账号</button>
+      </form>
+    </div>
+
+    <div class="account-panel">
+      <h2>批量导入账号</h2>
+      <p class="account-intro">
+        CSV 首行为 username,role,password，角色填 manager 或 student，口令需符合与新建账号相同的强度要求。
+        任意一行有误会整批不导入。
+      </p>
+      <form class="account-form" method="post" action="{% url 'accounts:account_list' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="intent" value="import">
+        {% if import_form.non_field_errors %}
+          <div class="form-error" tabindex="-1">{{ import_form.non_field_errors }}</div>
+        {% endif %}
+        {% for field in import_form %}
+          <div class="form-field">
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.help_text %}<p class="helptext">{{ field.help_text }}</p>{% endif %}
+            {{ field.errors }}
+          </div>
+        {% endfor %}
+        <button class="button button-primary" type="submit">批量导入</button>
       </form>
     </div>
 

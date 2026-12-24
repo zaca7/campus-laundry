@@ -11,10 +11,15 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe, require_http_methods
 
-from .forms import AccountCreateForm
+from .forms import AccountCreateForm, AccountImportForm
 from .login_security import active_locks, LOCK_WINDOW
 from .models import AccountChange, LoginAttempt
-from .services import MANAGED_ROLES, create_managed_account, managed_accounts_queryset
+from .services import (
+    MANAGED_ROLES,
+    create_managed_account,
+    import_managed_accounts,
+    managed_accounts_queryset,
+)
 
 from queues.models import QueueNotification
 
@@ -80,22 +85,35 @@ def unlock(request, pk):
 def account_list(request):
     if get_role(request.user) != Role.LOGISTICS:
         raise PermissionDenied
-    form = AccountCreateForm(request.POST if request.method == "POST" else None)
-    if request.method == "POST" and form.is_valid():
-        try:
-            account = create_managed_account(
-                request.user,
-                username=form.cleaned_data["username"],
-                role=form.cleaned_data["role"],
-                password=form.cleaned_data["password1"],
-            )
-        except DjangoValidationError as error:
-            form.add_error("username", error)
-        else:
-            role = Role(form.cleaned_data["role"])
-            suffix = "；请到楼栋授权页绑定楼栋。" if role == Role.BUILDING_MANAGER else "。"
-            messages.success(request, f"账号 {account.get_username()}（{role.label}）已创建{suffix}")
-            return redirect("accounts:account_list")
+    if request.method == "POST" and request.POST.get("intent") == "import":
+        form = AccountCreateForm()
+        import_form = AccountImportForm(request.POST, request.FILES)
+        if import_form.is_valid():
+            try:
+                accounts = import_managed_accounts(request.user, import_form.account_rows)
+            except DjangoValidationError as error:
+                import_form.add_error("csv_file", error)
+            else:
+                messages.success(request, f"已批量导入 {len(accounts)} 个账号。")
+                return redirect("accounts:account_list")
+    else:
+        import_form = AccountImportForm()
+        form = AccountCreateForm(request.POST if request.method == "POST" else None)
+        if request.method == "POST" and form.is_valid():
+            try:
+                account = create_managed_account(
+                    request.user,
+                    username=form.cleaned_data["username"],
+                    role=form.cleaned_data["role"],
+                    password=form.cleaned_data["password1"],
+                )
+            except DjangoValidationError as error:
+                form.add_error("username", error)
+            else:
+                role = Role(form.cleaned_data["role"])
+                suffix = "；请到楼栋授权页绑定楼栋。" if role == Role.BUILDING_MANAGER else "。"
+                messages.success(request, f"账号 {account.get_username()}（{role.label}）已创建{suffix}")
+                return redirect("accounts:account_list")
 
     managed_values = {role.value for role in MANAGED_ROLES}
     accounts = managed_accounts_queryset().prefetch_related(
@@ -121,6 +139,11 @@ def account_list(request):
     return render(
         request,
         "accounts/account_list.html",
-        {"form": form, "account_groups": account_groups, "history": history},
+        {
+            "form": form,
+            "import_form": import_form,
+            "account_groups": account_groups,
+            "history": history,
+        },
     )
 

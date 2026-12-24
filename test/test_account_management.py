@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -205,3 +206,135 @@ class AccountManagementTests(TestCase):
         self.assertNotContains(page, "重置口令")
         self.assertNotContains(page, INITIAL_PASSWORD)
         self.assertEqual(page.context["form"].__class__.__name__, "AccountCreateForm")
+
+    def post_import(self, client, content, *, name="accounts.csv", **extra):
+        if isinstance(content, str):
+            content = content.encode("utf-8")
+        data = {
+            "intent": "import",
+            "csv_file": SimpleUploadedFile(name, content, content_type="text/csv"),
+        }
+        if client.cookies.get(settings.CSRF_COOKIE_NAME):
+            data["csrfmiddlewaretoken"] = client.cookies[settings.CSRF_COOKIE_NAME].value
+        return client.post(self.list_url, data, **extra)
+
+    def test_logistics_batch_imports_accounts_with_roles_and_audit(self):
+        client = self.logistics_client(csrf=True)
+        content = (
+            "username,role,password\n"
+            f"batch_manager,manager,{INITIAL_PASSWORD}\n"
+            f"batch_student1,student,{INITIAL_PASSWORD}\n"
+            f"batch_student2,学生,{INITIAL_PASSWORD}\n"
+        )
+        response = self.post_import(client, content, follow=True)
+        self.assertContains(response, "已批量导入 3 个账号")
+        expected = {
+            "batch_manager": Role.BUILDING_MANAGER,
+            "batch_student1": Role.STUDENT,
+            "batch_student2": Role.STUDENT,
+        }
+        user_model = get_user_model()
+        for username, role in expected.items():
+            user = user_model.objects.get(username=username)
+            self.assertFalse(user.is_staff)
+            self.assertFalse(user.is_superuser)
+            self.assertTrue(user.is_active)
+            self.assertEqual(get_role(user), role)
+            self.assertTrue(user.check_password(INITIAL_PASSWORD))
+            self.assertTrue(
+                AccountChange.objects.filter(
+                    actor=self.logistics,
+                    target=user,
+                    action=AccountChange.Action.CREATE,
+                    role=role,
+                ).exists()
+            )
+        self.assertEqual(AccountChange.objects.count(), 3)
+        page = client.get(self.list_url)
+        self.assertContains(page, "batch_manager")
+        self.assertContains(page, "batch_student1")
+        self.assertContains(page, "batch_student2")
+        self.assertNotContains(page, INITIAL_PASSWORD)
+        self.assertEqual(page.context["import_form"].__class__.__name__, "AccountImportForm")
+
+    def test_batch_import_validation_reports_row_errors_without_partial_writes(self):
+        client = self.logistics_client(csrf=True)
+        user_model = get_user_model()
+        before = user_model.objects.count()
+
+        mixed = (
+            "username,role,password\n"
+            f"batch_ok,student,{INITIAL_PASSWORD}\n"
+            "batch_weak,student,12345678\n"
+            f"student,student,{INITIAL_PASSWORD}\n"
+            f"batch_role,logistics,{INITIAL_PASSWORD}\n"
+            "batch_bad,building_manager,short\n"
+        )
+        response = self.post_import(client, mixed)
+        self.assertEqual(response.status_code, 200)
+        errors = response.context["import_form"].errors["csv_file"]
+        self.assertTrue(any("第 3 行" in message for message in errors))
+        self.assertTrue(any("第 4 行" in message and "已被使用" in message for message in errors))
+        self.assertTrue(any("第 5 行" in message for message in errors))
+        self.assertTrue(any("第 6 行" in message for message in errors))
+        self.assertEqual(user_model.objects.count(), before)
+        self.assertFalse(user_model.objects.filter(username__startswith="batch_").exists())
+        self.assertFalse(AccountChange.objects.exists())
+
+        in_file_duplicate = (
+            "username,role,password\n"
+            f"BatchDuplicate,student,{INITIAL_PASSWORD}\n"
+            f"batchduplicate,student,{INITIAL_PASSWORD}\n"
+        )
+        response = self.post_import(client, in_file_duplicate)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            any("第 3 行" in message and "重复" in message
+                for message in response.context["import_form"].errors["csv_file"])
+        )
+        self.assertFalse(user_model.objects.filter(username__istartswith="batchduplicate").exists())
+        self.assertEqual(user_model.objects.count(), before)
+
+        for bad_content, expected_text in (
+            ("role,username,password\n", "首行"),
+            (b"\xff\xfeinvalid", "UTF-8"),
+            ("username,role,password\n", "没有可导入"),
+            ("username,role,password\njusttwo,student\n", "正好有 3 列"),
+        ):
+            with self.subTest(expected=expected_text):
+                response = self.post_import(client, bad_content)
+                self.assertEqual(response.status_code, 200)
+                messages = [str(message) for message in response.context["import_form"].errors["csv_file"]]
+                self.assertTrue(any(expected_text in message for message in messages), messages)
+
+        too_many = "username,role,password\n" + "".join(
+            f"batch_row_{index},student,{INITIAL_PASSWORD}\n" for index in range(51)
+        )
+        response = self.post_import(client, too_many)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            any("最多导入 50 个账号" in message
+                for message in response.context["import_form"].errors["csv_file"])
+        )
+        self.assertEqual(user_model.objects.count(), before)
+        self.assertFalse(AccountChange.objects.exists())
+
+    def test_batch_import_requires_logistics_and_csrf(self):
+        user_model = get_user_model()
+        content = f"username,role,password\nbatch_blocked,student,{INITIAL_PASSWORD}\n"
+        for actor in (self.manager, self.student):
+            client = Client()
+            client.force_login(actor)
+            self.assertEqual(self.post_import(client, content).status_code, 403)
+        self.assertFalse(user_model.objects.filter(username="batch_blocked").exists())
+        anonymous = Client()
+        response = self.post_import(anonymous, content)
+        self.assertRedirects(
+            response,
+            f"{reverse('accounts:login')}?next={self.list_url}",
+            fetch_redirect_response=False,
+        )
+        no_csrf = self.logistics_client(csrf=True, fetch=False)
+        self.assertEqual(self.post_import(no_csrf, content).status_code, 403)
+        self.assertFalse(user_model.objects.filter(username="batch_blocked").exists())
+        self.assertFalse(AccountChange.objects.exists())

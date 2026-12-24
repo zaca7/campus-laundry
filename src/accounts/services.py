@@ -50,3 +50,13 @@ def create_managed_account(actor, *, username, role, password):
         raise ValidationError("该用户名已被使用。") from error
     return user
 
+
+def import_managed_accounts(actor, rows):
+    """整批创建账号与创建审计；任一行失败则全部回滚。"""
+    if get_role(actor) != Role.LOGISTICS:
+        raise PermissionDenied
+    created = []
+    with transaction.atomic():
+        for row in rows:
+            created.append(create_managed_account(actor, **row))
+    return created
