@@ -203,7 +203,13 @@ class SecurityBaselineTests(TestCase):
             for name, args, query, expected in checks:
                 with self.subTest(role=user.username, page=name, args=args):
                     url = reverse(name, args=args, query=query or None)
-                    self.assertEqual(self.client.get(url).status_code, expected)
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, expected)
+                    if name == "inventory:device_list":
+                        self.assertContains(response, "inventory/device-auto-refresh.js")
+                        self.assertContains(response, 'data-auto-refresh="device-results"')
+                        if user is self.student:
+                            self.assertContains(response, 'data-auto-refresh="current-queue"')
 
     def test_login_redirects_only_to_same_origin_targets(self):
         # S-11 / SEC-REQ-05

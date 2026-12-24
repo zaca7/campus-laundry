@@ -14,6 +14,8 @@
 
 本地使用 SQLite。华为云测试环境在同一台 ECS 上运行 Nginx、Gunicorn、Django 5.2 和 MySQL 8.0。Nginx 终止 HTTPS，MySQL 仅监听本机回环地址。[部署手册](部署手册.md) · [组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
 
+设备列表页加载 `inventory/device-auto-refresh.js`：每 10 秒同源 GET 当前页并只替换「我的排队」与设备卡片两块（标签页隐藏时暂停，切回立即刷新；会话失效则停止并走原跳转）。轮询只读，不产生业务写入；写操作仍须按钮 POST + CSRF。
+
 ### 部署态安全复核记录
 
 [#48 复核结论](https://github.com/zaca7/campus-laundry/issues/48#issuecomment-7911440092)依据 [12 月 20 日维护记录](../release/ecs/record-2026-12-20.md)、[12 月 21 日两次部署记录](../release/ecs/record-2026-12-21.md)与 [12 月 24 日修复发布记录](../release/ecs/record-2026-12-24.md)。下表区分应用测试、实际 HTTPS 响应与代理配置。

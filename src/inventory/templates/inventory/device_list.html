@@ -6,6 +6,7 @@
 {% block head %}
   <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
   <script src="{% static 'inventory/device-filters.js' %}" defer></script>
+  <script src="{% static 'inventory/device-auto-refresh.js' %}" defer></script>
 {% endblock %}
 
 {% block header_action %}
@@ -25,6 +26,7 @@
         {% elif role == "logistics" %}查看各楼栋设备并管理临时上下线。
         {% else %}查看设备状态、等待人数和开放时段。{% endif %}
       </p>
+      <p class="queue-note" data-auto-refresh-status hidden></p>
       {% if role != "student" %}
         <p class="workspace-navigation">
           {% if role == "logistics" %}<a href="{% url 'inventory:device_create' %}">新增设备</a>{% endif %}
@@ -42,7 +44,9 @@
     {% endfor %}
 
     {% if role == "student" and not form.errors %}
-      {% include "queues/current_queue.html" %}
+      <div data-auto-refresh="current-queue">
+        {% include "queues/current_queue.html" %}
+      </div>
     {% endif %}
 
     <form class="inventory-filter" method="get" action="{% url 'inventory:device_list' %}" aria-label="筛选设备">
@@ -62,7 +66,7 @@
     </form>
 
     {% if not form.errors %}
-      <section class="inventory-results" aria-labelledby="results-title">
+      <section class="inventory-results" data-auto-refresh="device-results" aria-labelledby="results-title">
         <header class="inventory-results-header">
           <h2 id="results-title">设备列表</h2>
           <p>共 {{ rows|length }} 台</p>
