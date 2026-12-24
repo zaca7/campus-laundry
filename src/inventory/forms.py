@@ -152,7 +152,7 @@ class CampusForm(forms.ModelForm):
 
 
 class BuildingForm(forms.ModelForm):
-    campus = BuildingChoiceField(
+    campus = forms.ModelChoiceField(
         queryset=Campus.objects.order_by("code"), label="所属园区", empty_label="选择园区"
     )
 
