@@ -2,4 +2,9 @@
 
 from inventory.demo_data import seed_demo_layout
 
-seed_demo_layout("ecs")
+seed_demo_layout("ecs", {
+    "logistics": "logistics",
+    "manager": "manager",
+    "student": "student1",
+    "student2": "student2",
+})

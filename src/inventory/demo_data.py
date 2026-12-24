@@ -11,7 +11,15 @@ from .models import Building, BuildingManagerAssignment, Campus, Device, DeviceS
 
 
 @transaction.atomic
-def seed_demo_layout(prefix):
+def seed_demo_layout(prefix, account_names=None):
+    names = {
+        "logistics": f"{prefix}_logistics",
+        "manager": f"{prefix}_manager",
+        "student": f"{prefix}_student",
+        "student2": f"{prefix}_student2",
+    }
+    if account_names:
+        names.update(account_names)
     users = {}
     for name, role in (
         ("logistics", Role.LOGISTICS),
@@ -19,7 +27,7 @@ def seed_demo_layout(prefix):
         ("student", Role.STUDENT),
         ("student2", Role.STUDENT),
     ):
-        username = f"{prefix}_{name}"
+        username = names[name]
         user, created = get_user_model().objects.get_or_create(username=username)
         if created:
             variable = f"DEMO_{name.upper()}_PASSWORD"

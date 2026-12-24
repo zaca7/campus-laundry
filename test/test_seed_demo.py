@@ -75,11 +75,19 @@ class SeedDemoTests(TestCase):
         with patch.dict(os.environ, {}, clear=True):
             run_path(str(script))
 
-        self.assertEqual(get_user_model().objects.filter(username__startswith="ecs_").count(), 4)
+        expected_usernames = {"logistics", "manager", "student1", "student2"}
+        self.assertEqual(
+            set(get_user_model().objects.values_list("username", flat=True)), expected_usernames
+        )
+        self.assertTrue(
+            get_user_model().objects.get(username="student1").check_password(
+                variables["DEMO_STUDENT_PASSWORD"]
+            )
+        )
         self.assertTrue(Campus.objects.filter(code="ECS_TEST").exists())
         self.assertEqual(
             set(Device.objects.values_list("asset_tag", flat=True)), {"ECS-A-W01", "ECS-B-W01"}
         )
         assignment = BuildingManagerAssignment.objects.get()
-        self.assertEqual((assignment.user.username, assignment.building.code), ("ecs_manager", "A"))
+        self.assertEqual((assignment.user.username, assignment.building.code), ("manager", "A"))
         self.assertFalse(QueueEntry.objects.exists())
