@@ -87,3 +87,7 @@ python -m bandit -r src/ -f html -o test/bandit.html
 ## 账号列表分组展示后复扫（2026-12-24 深夜，`c5e95ce`）
 
 账号管理现有账号按楼栋管理员/学生分组展示后，在 `main@c5e95ce` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**60 个 .py 文件、3078 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（仅 `accounts/views.py` 增加分组构造逻辑 5 行，无新增文件、无告警）。[HTML 报告](bandit.html)已用同一命令重新生成。
+
+## 账号 CSV 批量导入后复扫（2026-12-24 深夜，`723530c`）
+
+账号管理新增 CSV 批量导入后，在 `main@723530c` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**61 个 .py 文件、3223 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（新增 `src/accounts/importing.py` 解析模块，`forms.py`/`services.py`/`views.py`/`account_list.html` 增加导入表单与整批创建逻辑；无新增告警）。[HTML 报告](bandit.html)已用同一命令重新生成。
