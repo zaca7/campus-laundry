@@ -39,7 +39,7 @@ class LoginAttempt(models.Model):
 
 
 class AccountChange(models.Model):
-    """后勤新建楼栋管理员/学生账号或重置其初始口令的审计记录。
+    """后勤新建楼栋管理员/学生账号的审计记录。
 
     只记录操作者、目标账号、动作、角色与时刻；口令哈希只在用户表，
     审计表不保存任何形式的口令或哈希。
@@ -47,7 +47,6 @@ class AccountChange(models.Model):
 
     class Action(models.TextChoices):
         CREATE = "create", "新建账号"
-        RESET_PASSWORD = "reset-password", "重置口令"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"

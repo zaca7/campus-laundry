@@ -63,37 +63,6 @@ class AccountCreateForm(forms.Form):
         return cleaned_data
 
 
-class AccountPasswordResetForm(forms.Form):
-    new_password1 = forms.CharField(
-        label="新初始口令",
-        strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text=ACCOUNT_FORM_HINT,
-    )
-    new_password2 = forms.CharField(
-        label="确认新初始口令",
-        strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-    )
-
-    def __init__(self, account, *args, **kwargs):
-        self.account = account
-        super().__init__(*args, **kwargs)
-
-    def clean(self):
-        cleaned_data = super().clean()
-        password1 = cleaned_data.get("new_password1")
-        password2 = cleaned_data.get("new_password2")
-        if password1 and password2 and password1 != password2:
-            self.add_error("new_password2", "两次输入的口令不一致。")
-        elif password1:
-            try:
-                password_validation.validate_password(password1, user=self.account)
-            except ValidationError as error:
-                self.add_error("new_password1", error)
-        return cleaned_data
-
-
 class SignInForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

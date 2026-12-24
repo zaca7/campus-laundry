@@ -50,21 +50,3 @@ def create_managed_account(actor, *, username, role, password):
         raise ValidationError("该用户名已被使用。") from error
     return user
 
-
-def reset_managed_account_password(actor, target, password):
-    if get_role(actor) != Role.LOGISTICS:
-        raise PermissionDenied
-    with transaction.atomic():
-        target = get_user_model().objects.select_for_update().get(pk=target.pk)
-        target_role = get_role(target)
-        if target_role not in MANAGED_ROLES:
-            raise PermissionDenied
-        target.set_password(password)
-        target.save(update_fields=["password"])
-        AccountChange.objects.create(
-            actor=actor,
-            target=target,
-            action=AccountChange.Action.RESET_PASSWORD,
-            role=target_role.value,
-        )
-    return target

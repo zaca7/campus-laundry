@@ -6,20 +6,15 @@ from django.contrib.auth.views import PasswordChangeView as DjangoPasswordChange
 from django.core.exceptions import PermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe, require_http_methods
 
-from .forms import AccountCreateForm, AccountPasswordResetForm
+from .forms import AccountCreateForm
 from .login_security import active_locks, LOCK_WINDOW
 from .models import AccountChange, LoginAttempt
-from .services import (
-    MANAGED_ROLES,
-    create_managed_account,
-    managed_accounts_queryset,
-    reset_managed_account_password,
-)
+from .services import MANAGED_ROLES, create_managed_account, managed_accounts_queryset
 
 from queues.models import QueueNotification
 
@@ -124,24 +119,3 @@ def account_list(request):
         {"form": form, "rows": rows, "history": history},
     )
 
-
-@login_required
-@require_http_methods(["GET", "HEAD", "POST"])
-def reset_account_password(request, pk):
-    if get_role(request.user) != Role.LOGISTICS:
-        raise PermissionDenied
-    target = get_object_or_404(managed_accounts_queryset(), pk=pk)
-    form = AccountPasswordResetForm(
-        target, request.POST if request.method == "POST" else None
-    )
-    if request.method == "POST" and form.is_valid():
-        reset_managed_account_password(
-            request.user, target, form.cleaned_data["new_password1"]
-        )
-        messages.success(request, f"已重置 {target.get_username()} 的初始口令，其已登录会话将失效。")
-        return redirect("accounts:account_list")
-    return render(
-        request,
-        "accounts/reset_account_password.html",
-        {"form": form, "target": target, "role_label": get_role(target).label},
-    )
