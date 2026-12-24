@@ -2,7 +2,7 @@
 
 ## 1　引言
 
-本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线；人工调队、台账与排队类图、入队补清与[威胁工作表](threat/README.md)已按终版实现 `cb1038c` 复核（inventory 迁移 0001–0009、queues 0001–0004，无新迁移）。
+本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线；人工调队、台账与排队类图、入队补清与[威胁工作表](threat/README.md)已按当前实现 `b979a3b` 复核（inventory 迁移 0001–0009、queues 0001–0005；0005 仅更新队列动作枚举，新增 `finish-use`）。
 
 ## 2　总体架构
 
@@ -47,7 +47,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 | 场地台账 | 后勤通过 `inventory:site_ledger` 查看台账，`site_entry_new`、`site_entry_edit` 接收建改表单。`site_ledger_history` 按当前授权展示历史。[路由](../src/inventory/urls.py) · [视图](../src/inventory/views.py) |
 | 设备 | `inventory:device_list` 按角色筛选。`device_operation` 通过 `operate_device` 锁设备、核验楼栋、改变状态并写审计。后勤通过 `device_create` 登记设备并写审计（新设备沿用全局默认排队参数），通过 `device_defaults` 维护全局默认值，通过 `manager_assignments` 绑定或解除楼栋管理员。本楼管理员通过 `queue_timing` 调整单机四项参数。[视图](../src/inventory/views.py) · [服务](../src/inventory/services.py) |
 | 排队 | `queues:join/cancel` 接收 POST。入队按下述顺序处理。取消仅处理本人 WAITING。`queues:transfer` 供后勤与楼栋管理员把等待中的记录排到目标设备队尾：先锁学生，再按主键顺序锁两台设备，核验两端的楼栋授权，结算到期记录后按入队条件复核目标，同事务写入调队操作与通知。[路由](../src/queues/urls.py) · [服务](../src/queues/services.py) |
-| 调度与通知 | `queues` 处理叫号、确认、检修、腾空、尾窗和关门清队。通知按排队操作去重，通过记录归属限定读者。[服务](../src/queues/services.py) · [视图](../src/queues/views.py) |
+| 调度与通知 | `queues` 处理叫号、确认、使用到期、检修、尾窗和关门清队。使用中记录达到 `use_until` 后由系统自动结束（设备与排队各留 `finish-use` 记录）、通知本人取衣并直接回到空闲，随后按条件推进下一位；不再有洗完待取状态和管理员确认腾空动作。通知按排队操作去重，通过记录归属限定读者。[服务](../src/queues/services.py) · [视图](../src/queues/views.py) |
 | 审计 | 设备动作与 DeviceOperation 同事务。`inventory:device_audit` 按授权展示设备或队列日志，`inventory:device_queue` 列出设备的等待记录与可调入的设备。调队后记录归目标设备所有，调出方的队列日志仍可查到该次调队；管理员看不到未授权楼栋的设备名称。[数据模型](../src/inventory/models.py) |
 
 **入队前补做停运清队（[#71](https://github.com/zaca7/campus-laundry/issues/71)，F-22）**　`join_queue` 在同一事务中执行以下步骤。
