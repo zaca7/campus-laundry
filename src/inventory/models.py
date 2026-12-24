@@ -35,6 +35,10 @@ class Building(models.Model):
             ),
         ]
 
+    @property
+    def location_label(self):
+        return f"{self.campus.code} {self.campus.name} · {self.code} {self.name}"
+
     def __str__(self):
         return self.name
 
@@ -67,6 +71,10 @@ class LaundryRoom(models.Model):
                 name="ck_room_operating_hours",
             ),
         ]
+
+    @property
+    def location_label(self):
+        return f"{self.building.location_label} · {self.code} {self.name}"
 
     def __str__(self):
         return self.name
