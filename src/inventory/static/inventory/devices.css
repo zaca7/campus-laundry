@@ -300,3 +300,66 @@
 .assignment-list form {
   margin: 0;
 }
+
+.notification-popup {
+  position: fixed;
+  inset-block-end: 1.5rem;
+  inset-inline-end: 1.5rem;
+  z-index: 10;
+  display: grid;
+  gap: 0.75rem;
+  inline-size: min(24rem, calc(100vw - 2rem));
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-inline-start: 0.35rem solid var(--accent);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 0.75rem 2rem rgb(32 47 40 / 0.18);
+}
+
+.notification-popup[hidden] {
+  display: none;
+}
+
+.notification-popup-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.notification-popup-heading h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.notification-popup-close {
+  flex: none;
+  padding: 0.15rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.notification-popup-close:hover,
+.notification-popup-close:focus-visible {
+  color: var(--ink);
+}
+
+.notification-popup-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notification-popup-count,
+.notification-popup-actions {
+  margin: 0;
+}
+
+.notification-popup-actions .button {
+  margin-block-start: 0;
+}

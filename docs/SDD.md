@@ -14,7 +14,7 @@
 
 本地使用 SQLite。华为云测试环境在同一台 ECS 上运行 Nginx、Gunicorn、Django 5.2 和 MySQL 8.0。Nginx 终止 HTTPS，MySQL 仅监听本机回环地址。[部署手册](部署手册.md) · [组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
 
-设备列表页加载 `inventory/device-auto-refresh.js`：每 10 秒同源 GET 当前页并只替换「我的排队」与设备卡片两块（标签页隐藏时暂停，切回立即刷新；会话失效则停止并走原跳转）。轮询只读，不产生业务写入；写操作仍须按钮 POST + CSRF。
+设备列表页加载 `inventory/device-auto-refresh.js`：每 10 秒同源 GET 当前页并只替换「我的排队」与设备卡片两块（标签页隐藏时暂停，切回立即刷新；会话失效则停止并走原跳转）。轮询只读，不产生业务写入；写操作仍须按钮 POST + CSRF。学生页另在响应中带未读计数与最新未读通知内容（隐藏数据节点），轮询发现未读增加或出现更新的未读通知时，在右下角弹出「新的站内通知」卡片（显示最新消息与未读条数，可关闭或跳转通知中心）；同一通知只弹一次。
 
 ### 部署态安全复核记录
 

@@ -95,8 +95,16 @@ def device_list(request):
     local_now = timezone.localtime()
     current_queue = None
     unread_notifications = 0
+    latest_unread = None
     if role == Role.STUDENT:
         unread_notifications = QueueNotification.unread_count(request.user)
+        if unread_notifications:
+            latest_unread = (
+                QueueNotification.for_student(request.user)
+                .filter(receipt__isnull=True)
+                .order_by("-operation__created_at", "-pk")
+                .first()
+            )
         devices = devices.filter(is_online=True)
         entry = QueueEntry.objects.select_related("device__room__building__campus").filter(
             active_student_id=request.user.pk
@@ -136,7 +144,7 @@ def device_list(request):
         "inventory/device_list.html",
         {
             "form": form, "role": role, "rows": rows, "current_queue": current_queue,
-            "unread_notifications": unread_notifications,
+            "unread_notifications": unread_notifications, "latest_unread": latest_unread,
         },
     )
 

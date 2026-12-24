@@ -213,6 +213,9 @@ class SecurityBaselineTests(TestCase):
                         self.assertContains(response, 'data-auto-refresh="device-results"')
                         if user is self.student:
                             self.assertContains(response, 'data-auto-refresh="current-queue"')
+                            self.assertContains(response, "data-notification-popup")
+                        else:
+                            self.assertNotContains(response, "data-notification-popup")
 
     def test_login_redirects_only_to_same_origin_targets(self):
         # S-11 / SEC-REQ-05

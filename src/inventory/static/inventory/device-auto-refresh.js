@@ -1,10 +1,41 @@
 // 设备列表页每 10 秒同源查询当前页，只替换状态区块（排队面板与设备卡片），不提交任何变更。
 const refreshIntervalMs = 10000;
 const statusLabel = document.querySelector("[data-auto-refresh-status]");
+const notificationSource = document.querySelector("[data-notification-source]");
+const notificationPopup = document.querySelector("[data-notification-popup]");
+const notificationMessage = document.querySelector("[data-notification-popup-message]");
+const notificationCount = document.querySelector("[data-notification-popup-count]");
+const notificationClose = document.querySelector("[data-notification-popup-close]");
 
 let timer = null;
 let busy = false;
 let stopped = false;
+let lastUnreadCount = notificationSource ? Number(notificationSource.dataset.unreadCount || "0") : 0;
+let seenNotificationId = notificationSource ? Number(notificationSource.dataset.latestId || "0") : 0;
+
+function showNotificationPopup(count, message) {
+  if (!notificationPopup) return;
+  if (notificationMessage) notificationMessage.textContent = message || "你有新的站内通知。";
+  if (notificationCount) notificationCount.textContent = `${count} 条未读`;
+  notificationPopup.hidden = false;
+}
+
+function checkNewNotification(page) {
+  const source = page.querySelector("[data-notification-source]");
+  if (!source) return;
+  const count = Number(source.dataset.unreadCount || "0");
+  const latestId = Number(source.dataset.latestId || "0");
+  const isNew = count > lastUnreadCount || (latestId > seenNotificationId && count > 0);
+  if (latestId > seenNotificationId) seenNotificationId = latestId;
+  lastUnreadCount = count;
+  if (isNew) showNotificationPopup(count, source.dataset.latestMessage || "");
+}
+
+if (notificationClose) {
+  notificationClose.addEventListener("click", () => {
+    if (notificationPopup) notificationPopup.hidden = true;
+  });
+}
 
 function formatTime(date) {
   return date.toLocaleTimeString("zh-CN", { hour12: false });
@@ -73,6 +104,7 @@ async function refreshStatus() {
       return;
     }
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    checkNewNotification(page);
     let changed = false;
     for (const current of document.querySelectorAll("[data-auto-refresh]")) {
       const next = page.querySelector(

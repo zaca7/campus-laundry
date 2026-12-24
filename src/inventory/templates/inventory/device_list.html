@@ -44,6 +44,22 @@
     {% endfor %}
 
     {% if role == "student" and not form.errors %}
+      <div hidden data-notification-source
+           data-unread-count="{{ unread_notifications }}"
+           data-latest-id="{% if latest_unread %}{{ latest_unread.pk }}{% endif %}"
+           data-latest-message="{% if latest_unread %}{{ latest_unread.message }}{% endif %}"></div>
+      <aside class="notification-popup" data-notification-popup hidden role="alert" aria-labelledby="notification-popup-title">
+        <div class="notification-popup-heading">
+          <h2 id="notification-popup-title">新的站内通知</h2>
+          <button type="button" class="notification-popup-close" data-notification-popup-close aria-label="关闭通知弹窗">×</button>
+        </div>
+        <p class="notification-popup-message" data-notification-popup-message></p>
+        <p class="queue-note notification-popup-count" data-notification-popup-count></p>
+        <p class="notification-popup-actions"><a class="button button-primary" href="{% url 'queues:notifications' %}">查看通知</a></p>
+      </aside>
+    {% endif %}
+
+    {% if role == "student" and not form.errors %}
       <div data-auto-refresh="current-queue">
         {% include "queues/current_queue.html" %}
       </div>

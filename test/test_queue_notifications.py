@@ -75,7 +75,12 @@ class QueueNotificationTests(TestCase):
         self.assertContains(page, "09:10:00")
         self.assertContains(page, "排队位置保留至 2026-12-10 15:01:00")
         self.assertContains(client.get(reverse("accounts:student")), "站内通知（2 条未读）")
-        self.assertContains(client.get(reverse("inventory:device_list")), "站内通知（2 条未读）")
+        device_page = client.get(reverse("inventory:device_list"))
+        self.assertContains(device_page, "站内通知（2 条未读）")
+        self.assertContains(device_page, "data-notification-popup")
+        self.assertContains(device_page, 'data-unread-count="2"')
+        self.assertContains(device_page, f'data-latest-id="{hold.pk}"')
+        self.assertContains(device_page, "排队位置保留至 2026-12-10 15:01:00")
         self.assertEqual(client.get(read_call).status_code, 405)
         self.assertEqual(client.post(read_call).status_code, 403)
         self.assertFalse(QueueNotificationReceipt.objects.exists())
@@ -96,6 +101,10 @@ class QueueNotificationTests(TestCase):
         self.assertEqual(receipt.read_at, self.start + timedelta(minutes=2))
         self.assertEqual(list(notices.order_by("pk").values("operation_id", "message")), content_before)
         self.assertEqual(QueueNotification.unread_count(self.other), 1)
+        read_page = client.get(reverse("inventory:device_list"))
+        self.assertContains(read_page, 'data-unread-count="0"')
+        self.assertNotContains(read_page, f'data-latest-id="{hold.pk}"')
+        self.assertNotContains(read_page, "排队位置保留至 2026-12-10 15:01:00")
 
     def test_closing_notifies_each_waiting_or_called_recipient_once(self):
         # F-22, F-23
