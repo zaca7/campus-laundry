@@ -6,7 +6,7 @@
 
 ## 准备候选版本
 
-确认 ECS 有 MySQL 8.0、Nginx、systemd 和 Python 3.12。Python 3.12 可安装在 `/srv/campus-laundry/python`，其解释器用于创建测试版 venv。使用 pip 构建 mysqlclient 时还需要编译工具、`pkg-config` 和 MySQL 客户端开发库。
+确认 ECS 有 MySQL 8.0、Nginx、systemd 和 Python 3.12。Python 3.12 的解释器用于创建测试版 venv（本机实测为系统 `/usr/bin/python3.12`；早期记录里的 `/srv/campus-laundry/python` 独立安装已不存在）。使用 pip 构建 mysqlclient 时还需要编译工具、`pkg-config` 和 MySQL 客户端开发库。
 
 从要测试的提交生成并上传归档。以下以 `candidate.tar.gz` 为例，ECS 上以管理员身份执行安装。
 
@@ -19,7 +19,7 @@ git rev-parse HEAD
 release_sha='填写候选提交的完整 SHA'
 release_dir=/srv/campus-laundry/releases/$release_sha
 archive=/tmp/candidate.tar.gz
-python312=/srv/campus-laundry/python/bin/python3.12
+python312=/usr/bin/python3.12   # 本机系统解释器；如另行安装在 /srv/campus-laundry/python 则改回该路径
 
 id -u campus-laundry >/dev/null 2>&1 || useradd --system --no-create-home \
   --home-dir /srv/campus-laundry --shell /usr/sbin/nologin campus-laundry
