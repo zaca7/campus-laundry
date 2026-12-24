@@ -8,7 +8,7 @@ package "Django 应用" {
  [账号与角色\naccounts] as A
  [设备与现场操作\ninventory] as I
  [排队与排位\nqueues] as Q
- [通知与定时推进\n设计目标] as N
+ [通知与定时推进\nqueues 内实现] as N
  [Django ORM] as O
 }
 database "业务数据库" as D
