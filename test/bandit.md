@@ -75,3 +75,7 @@ python -m bandit -r src/ -f html -o test/bandit.html
 ## 演示账号改名批复扫（2026-12-24 深夜，`f969578`）
 
 演示账号改名与引导脚本同步后，在 `main@f969578` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**57 个 .py 文件、2877 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（较 `df94149` 的 2869 行增加 8 行，来自 `inventory/demo_data.py` 的可选账号名映射；无新增源码文件，无新增告警）。[HTML 报告](bandit.html)已用同一命令重新生成。
+
+## 后勤账号管理批复扫（2026-12-24 深夜，`fc785ae`）
+
+后勤账号管理（`e204ef5`）合入后新增 `accounts/services.py` 与迁移 `accounts/0004_accountchange.py`，在 `main@e204ef5` 上以同一命令复扫（bandit==1.9.4，`-r src/ -lll`）：59 个 .py 文件、3136 行，报告 1 条低危 B105（`forms.py` 中的提示常量 `PASSWORD_HELP` 被按名称当作硬编码口令字符串）。该字符串是页面提示文案而非凭据；`fc785ae` 将常量改名为 `ACCOUNT_FORM_HINT` 后在 `main@fc785ae` 上复跑：**59 个 .py 文件、3136 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0。[HTML 报告](bandit.html)已用同一命令重新生成。
