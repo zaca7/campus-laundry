@@ -8,7 +8,7 @@ from django.contrib.auth import SESSION_KEY, get_user_model
 from django.test import Client, TestCase
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
-from accounts.models import LoginAttempt
+from accounts.models import AccountChange, LoginAttempt
 from accounts.roles import Role
 from inventory.models import (
     Building,
@@ -31,6 +31,7 @@ DEVICE, ENTRY, ROOM, ASSIGNMENT = uuid4(), uuid4(), uuid4(), 1
 # 全部业务路由及其示例参数。新增路由而未登记在此处时，下面的用例会失败。
 ROUTES = {
     "accounts:login_locks": [], "accounts:unlock": [1],
+    "accounts:account_list": [], "accounts:reset_account_password": [1],
     "accounts:home": [], "accounts:login": [], "accounts:logout": [],
     "accounts:password_change": [],
     "accounts:logistics": [], "accounts:building_manager": [], "accounts:student": [],
@@ -48,6 +49,7 @@ ROUTES = {
 # 接受 POST 的路由，以及其中同时以 GET 展示表单的那部分。
 STATE_CHANGING = {
     "accounts:unlock",
+    "accounts:account_list", "accounts:reset_account_password",
     "accounts:login", "accounts:logout", "accounts:password_change",
     "inventory:device_create", "inventory:device_defaults",
         "inventory:manager_assignments", "inventory:manager_assignment_remove", "inventory:queue_timing",
@@ -56,7 +58,8 @@ STATE_CHANGING = {
     "queues:cancel", "queues:confirm", "queues:transfer",
 }
 FORM_PAGES = {
-    "accounts:login", "accounts:password_change", "inventory:device_create", "inventory:device_defaults",
+    "accounts:login", "accounts:password_change", "accounts:account_list",
+    "accounts:reset_account_password", "inventory:device_create", "inventory:device_defaults",
         "inventory:manager_assignments", "inventory:queue_timing", "inventory:room_hours",
     "inventory:site_entry_new", "inventory:site_entry_edit",
 }
@@ -112,7 +115,7 @@ class RouteBaselineTests(TestCase):
         # S-10 / SEC-REQ-07：读取操作没有写入副作用
         models = (
             Device, BuildingManagerAssignment, DeviceOperation, DeviceDefaultsChange, RoomHoursChange,
-            QueueEntry, QueueOperation, QueueNotification, LoginAttempt,
+            QueueEntry, QueueOperation, QueueNotification, LoginAttempt, AccountChange,
         )
         self.client.force_login(self.logistics)
         for name in sorted(FORM_PAGES - {"accounts:login"}):
@@ -186,6 +189,8 @@ class SecurityBaselineTests(TestCase):
             ] + [
                 (name, args, {}, 200) for name, args in [
                     ("accounts:logistics", []), ("accounts:login_locks", []),
+                    ("accounts:account_list", []),
+                    ("accounts:reset_account_password", [self.manager_b.pk]),
                     ("inventory:device_create", []), ("inventory:device_defaults", []),
                     ("inventory:manager_assignments", []), ("inventory:site_ledger", []),
                 ]

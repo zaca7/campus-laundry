@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -8,6 +9,89 @@ from .login_security import (
     record_login_attempt,
     source_ip_from_request,
 )
+from .roles import Role
+
+PASSWORD_HELP = "至少 8 位，不能是纯数字、常见口令或与用户名相似。"
+
+
+class AccountCreateForm(forms.Form):
+    username = forms.CharField(
+        label="用户名",
+        max_length=150,
+        widget=forms.TextInput(
+            attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}
+        ),
+    )
+    role = forms.ChoiceField(
+        label="角色",
+        choices=[
+            (Role.BUILDING_MANAGER.value, Role.BUILDING_MANAGER.label),
+            (Role.STUDENT.value, Role.STUDENT.label),
+        ],
+    )
+    password1 = forms.CharField(
+        label="初始口令",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text=PASSWORD_HELP,
+    )
+    password2 = forms.CharField(
+        label="确认初始口令",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        get_user_model()._meta.get_field("username").run_validators(username)
+        if get_user_model().objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("该用户名已被使用。")
+        return username
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get("password1")
+        password2 = cleaned_data.get("password2")
+        if password1 and password2 and password1 != password2:
+            self.add_error("password2", "两次输入的口令不一致。")
+        elif password1:
+            candidate = get_user_model()(username=cleaned_data.get("username") or "")
+            try:
+                password_validation.validate_password(password1, user=candidate)
+            except ValidationError as error:
+                self.add_error("password1", error)
+        return cleaned_data
+
+
+class AccountPasswordResetForm(forms.Form):
+    new_password1 = forms.CharField(
+        label="新初始口令",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text=PASSWORD_HELP,
+    )
+    new_password2 = forms.CharField(
+        label="确认新初始口令",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def __init__(self, account, *args, **kwargs):
+        self.account = account
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get("new_password1")
+        password2 = cleaned_data.get("new_password2")
+        if password1 and password2 and password1 != password2:
+            self.add_error("new_password2", "两次输入的口令不一致。")
+        elif password1:
+            try:
+                password_validation.validate_password(password1, user=self.account)
+            except ValidationError as error:
+                self.add_error("new_password1", error)
+        return cleaned_data
 
 
 class SignInForm(AuthenticationForm):

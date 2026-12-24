@@ -1,0 +1,89 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}账号管理{% endblock %}
+
+{% block header_action %}
+  <form action="{% url 'accounts:logout' %}" method="post">
+    {% csrf_token %}
+    <button type="submit" class="button button-outline">退出登录</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  <div class="workspace">
+    <a href="{% url 'accounts:logistics' %}">返回后勤工作台</a>
+    <h1 id="account-list-title">账号管理</h1>
+    <p class="account-intro">
+      创建楼栋管理员或学生账号，或重置已有账号的初始口令。楼栋管理员创建后，可到
+      <a href="{% url 'inventory:manager_assignments' %}">楼栋授权</a>页面绑定楼栋。
+    </p>
+
+    {% for message in messages %}
+      <p class="account-notice" role="status">{{ message }}</p>
+    {% endfor %}
+
+    <div class="account-panel">
+      <h2>新建账号</h2>
+      <form class="account-form" method="post" action="{% url 'accounts:account_list' %}">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="form-error" tabindex="-1">{{ form.non_field_errors }}</div>
+        {% endif %}
+        {% for field in form %}
+          <div class="form-field">
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.help_text %}<p class="helptext">{{ field.help_text }}</p>{% endif %}
+            {{ field.errors }}
+          </div>
+        {% endfor %}
+        <button class="button button-primary" type="submit">新建账号</button>
+      </form>
+    </div>
+
+    <section aria-labelledby="existing-accounts-title">
+      <h2 id="existing-accounts-title">现有账号</h2>
+      {% if rows %}
+        <ul class="account-list" role="list">
+          {% for row in rows %}
+            <li class="account-card">
+              <div>
+                <h3>{{ row.account.get_username }}</h3>
+                <p>
+                  {{ row.role_label }}
+                  {% if row.buildings %}
+                    · 授权楼栋：
+                    {% for building in row.buildings %}
+                      {{ building.campus.name }} · {{ building.name }}{% if not forloop.last %}、{% endif %}
+                    {% endfor %}
+                  {% endif %}
+                </p>
+              </div>
+              <a class="button button-outline" href="{% url 'accounts:reset_account_password' row.account.pk %}">重置口令</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="inventory-empty">暂无楼栋管理员或学生账号。</p>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="account-history-title">
+      <h2 id="account-history-title">账号操作记录</h2>
+      {% if history %}
+        <ul class="account-list" role="list">
+          {% for change in history %}
+            <li class="account-card">
+              <div>
+                <h3>{{ change.get_action_display }} · {{ change.target.get_username }}</h3>
+                <p>角色 {{ change.get_role_display }} · 操作人 {{ change.actor.get_username }} · {{ change.created_at|date:"Y-m-d H:i:s" }}</p>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="inventory-empty">暂无账号操作记录。</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

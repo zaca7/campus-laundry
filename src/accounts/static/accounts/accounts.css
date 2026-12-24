@@ -290,6 +290,79 @@ h2 {
   margin-block-start: 1.25rem;
 }
 
+.account-intro {
+  margin-block-start: 0.75rem;
+  color: var(--muted);
+}
+
+.account-intro a {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.account-form {
+  display: grid;
+  gap: 1.25rem;
+  max-inline-size: 32rem;
+  margin-block-start: 1.25rem;
+}
+
+.form-field select {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 3rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--field-line);
+  border-radius: 0.625rem;
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+}
+
+.account-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.account-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.account-card p {
+  margin-block-start: 0.25rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.account-card .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.inventory-empty {
+  margin-block-start: 1rem;
+  color: var(--muted);
+}
+
 .helptext {
   margin: 0;
   color: var(--muted);

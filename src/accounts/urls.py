@@ -10,6 +10,12 @@ app_name = "accounts"
 urlpatterns = [
     path("logistics/locks/", views.login_locks, name="login_locks"),
     path("logistics/locks/<int:pk>/unlock/", views.unlock, name="unlock"),
+    path("logistics/accounts/", views.account_list, name="account_list"),
+    path(
+        "logistics/accounts/<int:pk>/reset-password/",
+        views.reset_account_password,
+        name="reset_account_password",
+    ),
     path("", views.home, name="home"),
     path(
         "login/",
