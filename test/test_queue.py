@@ -110,15 +110,13 @@ class QueueTests(TestCase):
         earlier = QueueEntry.objects.create(
             student=self.other, device=self.first, queued_at=timezone.now() - timedelta(minutes=5)
         )
-        for state in (DeviceState.IN_USE, DeviceState.AWAITING_PICKUP):
-            with self.subTest(state=state):
-                Device.objects.filter(pk=self.first.pk).update(state=state, is_online=True)
-                response = self.client.post(join_url(self.first), follow=True)
-                self.assertContains(response, "第 2 位")
-                entry = QueueEntry.objects.get(active_student_id=self.student.pk)
-                self.assertEqual(entry.state, QueueState.WAITING)
-                self.assertGreater(entry.queued_at, earlier.queued_at)
-                self.client.post(cancel_url(entry))
+        Device.objects.filter(pk=self.first.pk).update(state=DeviceState.IN_USE, is_online=True)
+        response = self.client.post(join_url(self.first), follow=True)
+        self.assertContains(response, "第 2 位")
+        entry = QueueEntry.objects.get(active_student_id=self.student.pk)
+        self.assertEqual(entry.state, QueueState.WAITING)
+        self.assertGreater(entry.queued_at, earlier.queued_at)
+        self.client.post(cancel_url(entry))
 
     def test_default_capacity_accepts_fifteenth_student_and_rejects_sixteenth(self):
         # F-19 / FR-11 / SEC-REQ-13

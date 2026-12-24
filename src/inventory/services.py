@@ -11,7 +11,6 @@ from queues.services import (
     clear_closed_queue,
     hold_queue_for_maintenance,
     operating_window,
-    release_occupancy,
     restore_held_queue,
     suspend_call_for_offline,
 )
@@ -53,8 +52,6 @@ def available_device_actions(device, role):
         return (DeviceAction.RESTORE, DeviceAction.TAKE_OFFLINE)
     if device.state == DeviceState.UNKNOWN:
         return (DeviceAction.VERIFY, DeviceAction.REPORT_FAULT, DeviceAction.TAKE_OFFLINE)
-    if device.state == DeviceState.AWAITING_PICKUP:
-        return (DeviceAction.CONFIRM_EMPTY, DeviceAction.REPORT_FAULT, DeviceAction.TAKE_OFFLINE)
     return (DeviceAction.REPORT_FAULT, DeviceAction.TAKE_OFFLINE)
 
 
@@ -98,12 +95,13 @@ def operate_device(user, device_id, action):
         hold_queue_for_maintenance(device, user, now)
         device.change_status(action, user, state=DeviceState.MAINTENANCE)
     else:
-        if action == DeviceAction.VERIFY and device.queue_entries.filter(
-            state=QueueState.IN_USE, use_until__gt=now
-        ).exists():
-            return False
-        if action in (DeviceAction.CONFIRM_EMPTY, DeviceAction.VERIFY):
-            release_occupancy(device, user)
+        if action == DeviceAction.VERIFY:
+            # 先结算可能已到期的使用中记录，再核验是否仍有未到期的使用资格。
+            advance_locked_queue(device, now)
+            if device.queue_entries.filter(
+                state=QueueState.IN_USE, use_until__gt=now
+            ).exists():
+                return False
         if action in (DeviceAction.RESTORE, DeviceAction.VERIFY):
             restore_held_queue(device, user, now)
         device.change_status(action, user, state=DeviceState.IDLE)

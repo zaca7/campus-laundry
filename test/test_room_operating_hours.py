@@ -13,12 +13,11 @@ from inventory.models import (
     Building,
     BuildingManagerAssignment,
     Device,
-    DeviceAction,
     DeviceState,
     LaundryRoom,
     RoomHoursChange,
 )
-from inventory.services import operate_device, update_room_hours
+from inventory.services import update_room_hours
 from queues.models import QueueAction, QueueEntry, QueueNotification, QueueState
 from queues.services import confirm_queue, join_queue
 
@@ -160,49 +159,48 @@ class RoomOperatingHoursTests(TestCase):
         self.assertEqual(entry.state, QueueState.CALLED)
         self.assertFalse(QueueEntry.objects.filter(device=self.first).exists())
 
-    def test_pickup_and_use_survive_close_until_manager_releases_occupancy(self):
-        # F-22, F-23
+    def test_use_end_after_close_completes_automatically_and_next_day_resumes(self):
+        # F-14, F-15, F-22, F-23
         waiter = account("waiter")
         with at(START):
             self.set_hours()
-        with at(START.replace(hour=22)):
-            pickup = self.join(self.student)
-            call_command("advance_queues")
-            pickup.refresh_from_db()
-            self.assertTrue(confirm_queue(self.student, pickup.pk, pickup.call_id))
-        with at(START.replace(hour=22, minute=49)):
-            waiting = self.join(waiter)
-            using = self.join(self.other, self.second)
+        with at(START.replace(hour=22, minute=50)):
+            using = self.join(self.student)
             call_command("advance_queues")
             using.refresh_from_db()
-            self.assertTrue(confirm_queue(self.other, using.pk, using.call_id))
+            self.assertTrue(confirm_queue(self.student, using.pk, using.call_id))
+        with at(START.replace(hour=22, minute=51)):
+            waiting = self.join(waiter)
+            call_command("advance_queues")
 
         with at(START.replace(hour=23)):
             call_command("advance_queues")
         self.first.refresh_from_db()
-        self.second.refresh_from_db()
+        using.refresh_from_db()
         waiting.refresh_from_db()
         self.assertEqual(waiting.state, QueueState.CANCELLED)
-        self.assertEqual(self.first.state, DeviceState.AWAITING_PICKUP)
-        self.assertEqual(self.second.state, DeviceState.IN_USE)
+        self.assertIsNone(waiting.active_student_id)
+        self.assertEqual(using.state, QueueState.IN_USE)
+        self.assertEqual(self.first.state, DeviceState.IN_USE)
         self.assertEqual(
             QueueNotification.objects.get(operation__action=QueueAction.ROOM_CLOSED).operation.entry,
             waiting,
         )
 
+        with at(START.replace(hour=23, minute=20)):
+            call_command("advance_queues")
+        self.first.refresh_from_db()
+        using.refresh_from_db()
+        self.assertEqual(self.first.state, DeviceState.IDLE)
+        self.assertEqual(using.state, QueueState.COMPLETED)
+        self.assertIsNone(using.active_student_id)
+        finish = using.operations.get(action=QueueAction.FINISH_USE)
+        self.assertIn("请及时取走", QueueNotification.objects.get(operation=finish).message)
+
         with at((START + timedelta(days=1)).replace(hour=6)):
             next_waiting = self.join(waiter)
             call_command("advance_queues")
-            next_waiting.refresh_from_db()
-            self.assertEqual(next_waiting.state, QueueState.WAITING)
-            self.assertTrue(operate_device(self.manager, self.first.pk, DeviceAction.CONFIRM_EMPTY))
-        pickup.refresh_from_db()
-        using.refresh_from_db()
-        self.second.refresh_from_db()
         next_waiting.refresh_from_db()
-        self.assertEqual(pickup.state, QueueState.COMPLETED)
-        self.assertEqual(using.state, QueueState.IN_USE)
-        self.assertEqual(self.second.state, DeviceState.AWAITING_PICKUP)
         self.assertEqual(next_waiting.state, QueueState.CALLED)
 
     def test_schedule_change_can_close_immediately_and_notify_pending_users(self):

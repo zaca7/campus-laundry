@@ -29,6 +29,7 @@ class QueueAction(models.TextChoices):
     HOLD_EXPIRED = "hold-expired", "检修保位到期"
     FAULT_TERMINATE = "fault-terminate", "因故障终止使用"
     RELEASE = "release", "腾空结束使用"
+    FINISH_USE = "finish-use", "使用到期"
     ROOM_CLOSED = "room-closed", "停运清队"
     TRANSFER = "transfer", "调队"
 
@@ -51,7 +52,7 @@ class QueueEntry(models.Model):
         db_persist=True,
         null=True,
     )
-    # 使用中的记录在设备洗完待取时继续持有该设备，直至现场确认腾空。
+    # 使用中的记录持有设备资格；使用到期后由系统自动结束并释放。
     reserved_device_id = models.GeneratedField(
         expression=Case(When(state__in=RESERVED_STATES, then=F("device_id"))),
         output_field=models.UUIDField(),

@@ -5,9 +5,7 @@
       <div class="current-queue-summary">
         <div>
           <p class="current-queue-device">
-            {{ entry.device.name }} ·
-            {% if entry.state == "IN_USE" and entry.device.state == "AWAITING_PICKUP" %}洗完待取
-            {% else %}{{ entry.get_state_display }}{% endif %}
+            {{ entry.device.name }} · {{ entry.get_state_display }}
           </p>
           <p class="queue-note">
             {% if entry.device.is_online %}
@@ -21,9 +19,7 @@
               <p class="queue-note">请在 {{ entry.confirm_by|date:"Y-m-d H:i:s" }} 前确认使用。</p>
             {% endif %}
           {% elif entry.state == "IN_USE" %}
-            {% if entry.device.state == "AWAITING_PICKUP" %}
-              <p class="queue-note">请取走衣物，并请楼栋管理员现场确认腾空。</p>
-            {% elif entry.use_until %}
+            {% if entry.use_until %}
               <p class="queue-note">预计 {{ entry.use_until|date:"Y-m-d H:i:s" }} 洗完。</p>
             {% endif %}
           {% elif entry.state == "HELD" and entry.held_until %}

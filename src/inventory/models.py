@@ -90,6 +90,7 @@ class DeviceType(models.TextChoices):
 class DeviceState(models.TextChoices):
     IDLE = "IDLE", "空闲"
     IN_USE = "IN_USE", "使用中"
+    # 旧版洗完待取值，仅保留用于历史审计显示；当前流程使用到期后直接回到空闲。
     AWAITING_PICKUP = "AWAITING_PICKUP", "洗完待取"
     MAINTENANCE = "MAINTENANCE", "检修中"
     UNKNOWN = "UNKNOWN", "状态不明"
@@ -104,6 +105,7 @@ class DeviceAction(models.TextChoices):
     VERIFY = "verify", "现场核实可用"
     CONFIRM_USE = "confirm-use", "确认使用"
     FINISH_USE = "finish-use", "使用到期"
+    # 旧版人工确认腾空动作，仅保留用于历史审计显示；不再提供入口。
     CONFIRM_EMPTY = "confirm-empty", "确认腾空"
     QUEUE_TIMING = "queue-timing", "修改排队时限"
 

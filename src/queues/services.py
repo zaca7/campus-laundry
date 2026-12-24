@@ -33,7 +33,7 @@ def join_block_reason(device, queue_size, local_now):
         opens_at = device.room.opens_at
         next_day = "今天" if local_now.time() < opens_at else "明天"
         return f"洗衣房未开放，下次开放为{next_day} {opens_at:%H:%M}。"
-    if device.state not in (DeviceState.IDLE, DeviceState.IN_USE, DeviceState.AWAITING_PICKUP):
+    if device.state not in (DeviceState.IDLE, DeviceState.IN_USE):
         return f"{device.get_state_display()}，暂不能排队。"
     if queue_size >= device.queue_limit:
         return f"队列已满，预计等待约 {estimated_wait(device, queue_size)}。"
@@ -281,6 +281,13 @@ def advance_device_queue(device_id):
     advance_locked_queue(device, timezone.now())
 
 
+def _finish_use(device, entry, now):
+    """使用到期：结束使用资格并通知本人取衣。"""
+    operation = _transition(entry, QueueAction.FINISH_USE, QueueState.COMPLETED, occurred_at=now)
+    _notify(device, operation, "使用时间已到，衣物已洗完，请及时取走。设备已恢复可用。")
+    return operation
+
+
 def advance_locked_queue(device, now):
     """在设备行锁内处理到期记录，并在满足条件时叫号。"""
     _expire_holds(device, now)
@@ -289,13 +296,16 @@ def advance_locked_queue(device, now):
     reservation = device.queue_entries.filter(state__in=QueueEntry.RESERVED_STATES).first()
     if reservation is not None:
         if (
-            device.state == DeviceState.IN_USE
-            and reservation.state == QueueState.IN_USE
+            reservation.state == QueueState.IN_USE
             and reservation.use_until is not None
             and now >= reservation.use_until
         ):
-            device.change_status(DeviceAction.FINISH_USE, None, state=DeviceState.AWAITING_PICKUP)
-        return
+            _finish_use(device, reservation, now)
+            # 常规为 IN_USE → IDLE；兼容旧版遗留的 AWAITING_PICKUP 设备一并释放。
+            if device.state in (DeviceState.IN_USE, DeviceState.AWAITING_PICKUP):
+                device.change_status(DeviceAction.FINISH_USE, None, state=DeviceState.IDLE)
+        else:
+            return
 
     if not device.is_online or device.state != DeviceState.IDLE:
         return
@@ -362,12 +372,6 @@ def restore_held_queue(device, actor, now):
             entry, QueueAction.RESUME, QueueState.WAITING, actor=actor, occurred_at=now,
             remaining_confirmation=entry.remaining_confirmation,
         )
-
-
-def release_occupancy(device, actor):
-    entry = device.queue_entries.filter(state=QueueState.IN_USE).first()
-    if entry is not None:
-        _transition(entry, QueueAction.RELEASE, QueueState.COMPLETED, actor=actor)
 
 
 def transfer_queue(operator, entry_id, target_device_id):

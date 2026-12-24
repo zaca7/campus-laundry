@@ -61,7 +61,7 @@ class QueueStateMachineTests(TestCase):
     def operation_url(self, action):
         return reverse("inventory:device_operation", args=[self.first.pk, action])
 
-    def test_call_confirm_pickup_and_audited_release(self):
+    def test_call_confirm_use_expiry_and_audited_auto_release(self):
         # F-12, F-14, F-15, F-26
         with at(self.start):
             self.assertEqual(self.client.post(join_url(self.first)).status_code, 302)
@@ -110,44 +110,54 @@ class QueueStateMachineTests(TestCase):
         with at(entry.use_until - timedelta(microseconds=1)):
             call_command("advance_queues")
         self.first.refresh_from_db()
+        entry.refresh_from_db()
         self.assertEqual(self.first.state, DeviceState.IN_USE)
+        self.assertEqual(entry.state, QueueState.IN_USE)
+        self.assertFalse(entry.operations.filter(action=QueueAction.FINISH_USE).exists())
+
         with at(entry.use_until):
             call_command("advance_queues")
-            call_command("advance_queues")
-            self.assertContains(self.client.get(self.list_url), "请取走衣物")
-            self.first.refresh_from_db()
-            next_entry.refresh_from_db()
-            self.assertEqual(self.first.state, DeviceState.AWAITING_PICKUP)
-            self.assertEqual(next_entry.state, QueueState.WAITING)
-            self.assertEqual(QueueEntry.objects.get(reserved_device_id=self.first.pk), entry)
-
-            for user in (self.student, self.outside, self.logistics):
-                with self.subTest(user=user.username):
-                    other_client.force_login(user)
-                    self.assertEqual(other_client.post(clear_url).status_code, 403)
-            self.assertFalse(DeviceOperation.objects.filter(action=DeviceAction.CONFIRM_EMPTY).exists())
-            self.assertContains(self.manager_client.post(clear_url, follow=True), "确认腾空成功")
-
         self.first.refresh_from_db()
         entry.refresh_from_db()
         next_entry.refresh_from_db()
         self.assertEqual(self.first.state, DeviceState.IDLE)
         self.assertEqual(entry.state, QueueState.COMPLETED)
         self.assertIsNone(entry.active_student_id)
+        self.assertIsNone(entry.reserved_device_id)
         self.assertEqual(next_entry.state, QueueState.CALLED)
+        finish = entry.operations.get(action=QueueAction.FINISH_USE)
+        self.assertIsNone(finish.actor_id)
+        self.assertEqual(
+            (finish.previous_state, finish.next_state),
+            (QueueState.IN_USE, QueueState.COMPLETED),
+        )
+        notice = QueueNotification.objects.get(operation=finish)
+        self.assertIn("请及时取走", notice.message)
+        self.assertIn("设备已恢复可用", notice.message)
+        notifications_page = self.client.get(self.notifications_url)
+        self.assertContains(notifications_page, "使用到期")
+        self.assertContains(notifications_page, "请及时取走")
+
+        for user in (self.student, self.outside, self.logistics):
+            with self.subTest(user=user.username):
+                other_client.force_login(user)
+                self.assertEqual(other_client.post(clear_url).status_code, 403)
+        self.assertFalse(DeviceOperation.objects.filter(action=DeviceAction.CONFIRM_EMPTY).exists())
+        self.assertContains(self.manager_client.post(clear_url, follow=True), "设备当前状态不支持此操作")
+        self.assertFalse(DeviceOperation.objects.filter(action=DeviceAction.CONFIRM_EMPTY).exists())
+
         self.assertEqual(
             list(DeviceOperation.objects.filter(device=self.first).order_by("pk").values_list(
-                "actor_id", "previous_state", "next_state"
+                "actor_id", "action", "previous_state", "next_state"
             )),
             [
-                (self.student.pk, DeviceState.IDLE, DeviceState.IN_USE),
-                (None, DeviceState.IN_USE, DeviceState.AWAITING_PICKUP),
-                (self.manager.pk, DeviceState.AWAITING_PICKUP, DeviceState.IDLE),
+                (self.student.pk, DeviceAction.CONFIRM_USE, DeviceState.IDLE, DeviceState.IN_USE),
+                (None, DeviceAction.FINISH_USE, DeviceState.IN_USE, DeviceState.IDLE),
             ],
         )
         audit_url = reverse("inventory:device_audit", args=[self.first.pk])
-        self.assertContains(self.manager_client.get(audit_url), "洗完待取 → 空闲")
-        self.assertContains(self.manager_client.get(audit_url, {"log": "queue"}), "腾空结束使用")
+        self.assertContains(self.manager_client.get(audit_url), "使用中 → 空闲")
+        self.assertContains(self.manager_client.get(audit_url, {"log": "queue"}), "使用到期")
         self.assertEqual(self.client.get(audit_url).status_code, 403)
         other_client.force_login(self.outside)
         self.assertEqual(other_client.get(audit_url, {"log": "queue"}).status_code, 403)
