@@ -8,7 +8,7 @@ actor "学生" as S
 actor "后勤" as L
 actor "楼栋管理员" as B
 rectangle "服务端信任边界" <<trust>> {
- usecase "P1 登录认证" as P1
+ usecase "P1 登录认证与密码修改" as P1
  usecase "P2 设备上架与查询" as P2
  usecase "P3 入队、取消与关门清队" as P3
  usecase "P4 叫号确认" as P4
@@ -23,10 +23,11 @@ rectangle "服务端信任边界" <<trust>> {
  database "D4 站内通知" as D4
  database "D5 操作审计" as D5
 }
-S --> P1 : 凭据 / CSRF
-L --> P1 : 凭据 / CSRF
-B --> P1 : 凭据 / CSRF
+S --> P1 : 凭据或改密 / CSRF
+L --> P1 : 凭据或改密 / CSRF
+B --> P1 : 凭据或改密 / CSRF
 P1 --> D1 : 会话 / 登录轮换
+P1 --> D1 : 口令哈希 / 其他会话失效
 L --> P2 : 设备及归属 / 园区授权
 P2 --> D2 : 台账 / ORM
 P2 --> S : 上线设备 / 筛选转义

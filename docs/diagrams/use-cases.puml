@@ -6,7 +6,7 @@ actor "后勤" as L
 actor "楼栋管理员" as B
 actor "学生" as S
 rectangle "校园洗衣房" {
-  usecase "登录与退出\nFR-01" as Login
+  usecase "登录、改密与退出\nFR-01" as Login
   usecase "建台账、设权限\nFR-02" as Assets
   usecase "管理设备、现场腾空\nFR-07 / 08" as Site
   usecase "授权范围内调队、查审计\nFR-09" as Audit

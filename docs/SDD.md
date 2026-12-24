@@ -2,7 +2,7 @@
 
 ## 1　引言
 
-本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线；人工调队、台账与排队类图、入队补清与[威胁工作表](threat/README.md)已按终版实现 `82bd125` 复核（inventory 迁移 0001–0009、queues 0001–0004）。
+本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线；人工调队、台账与排队类图、入队补清与[威胁工作表](threat/README.md)已按当前实现 `b26b958` 复核（inventory 迁移 0001–0009、queues 0001–0004，无新迁移）。
 
 ## 2　总体架构
 
@@ -43,7 +43,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 | 模块 | 入口、职责与当前边界 |
 |---|---|
-| 账号 | `accounts:login/logout` 建立或注销会话。角色入口通过 `get_role` 判定，恰有一个业务角色才可进入相应工作台。[路由](../src/accounts/urls.py) · [角色](../src/accounts/roles.py) |
+| 账号 | `accounts:login/logout` 建立或注销会话。`accounts:password_change` 供已登录用户凭旧密码修改本人密码（当前会话保留、其他会话失效）。角色入口通过 `get_role` 判定，恰有一个业务角色才可进入相应工作台。[路由](../src/accounts/urls.py) · [视图](../src/accounts/views.py) · [角色](../src/accounts/roles.py) |
 | 场地台账 | 后勤通过 `inventory:site_ledger` 查看台账，`site_entry_new`、`site_entry_edit` 接收建改表单。`site_ledger_history` 按当前授权展示历史。[路由](../src/inventory/urls.py) · [视图](../src/inventory/views.py) |
 | 设备 | `inventory:device_list` 按角色筛选。`device_operation` 通过 `operate_device` 锁设备、核验楼栋、改变状态并写审计。后勤通过 `device_create` 登记设备并写审计（新设备沿用全局默认排队参数），通过 `device_defaults` 维护全局默认值，通过 `manager_assignments` 绑定或解除楼栋管理员。本楼管理员通过 `queue_timing` 调整单机四项参数。[视图](../src/inventory/views.py) · [服务](../src/inventory/services.py) |
 | 排队 | `queues:join/cancel` 接收 POST。入队按下述顺序处理。取消仅处理本人 WAITING。`queues:transfer` 供后勤与楼栋管理员把等待中的记录排到目标设备队尾：先锁学生，再按主键顺序锁两台设备，核验两端的楼栋授权，结算到期记录后按入队条件复核目标，同事务写入调队操作与通知。[路由](../src/queues/urls.py) · [服务](../src/queues/services.py) |
@@ -56,13 +56,14 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 2. 若两台设备不同，先对原设备执行 `clear_closed_queue`。目标设备统一由 `_settle_waiting_queue` 补清并处理过号。仅取消停运时应清的候排记录，保留停运后恢复或调入的记录。
 3. 重查个人名额及目标时段、状态和容量。符合条件才新建 WAITING 记录，叫号由后续调度推进。[回归用例](../test/test_queue_notifications.py)
 
-**登录与会话（`49c8121`，FR-01、T-01）**
+**登录与会话（`49c8121`；改密 `b26b958`，FR-01、T-01）**
 
-![登录锁定、后勤解锁与会话到期](diagrams/login-sequence.svg)
+![登录锁定、后勤解锁、改密与会话到期](diagrams/login-sequence.svg)
 
 - **按账号锁定**　[登录表单](../src/accounts/forms.py)在认证前查[有效锁定](../src/accounts/login_security.py)。连续第 5 次失败标记 `triggers_lock`。锁定有效期内（最长 600 秒）拦截尝试并标记 `locked_out`，不校验凭据、不延时。登录成功或解锁后重新计数。组长已在 #58 接受同一账号可能反复被锁的风险。#62 按来源 IP 限速，实测见[部署态安全复核记录](#部署态安全复核记录)。
 - **后勤解锁**　仅后勤可在 `accounts:login_locks` 查看当前锁定和近 24 小时触发事件。`accounts:unlock` 要求 POST 和 CSRF，只更新指定且仍有效的 [LoginAttempt](../src/accounts/models.py)，在该账号事件上写入 `unlocked_by`、`unlocked_at`。重复提交不影响下一次锁定。[视图](../src/accounts/views.py) · [迁移 0003](../src/accounts/migrations/0003_login_lock_events.py)
 - **绝对时限**　[会话中间件](../src/accounts/sessions.py)按登录信号写入的 `logged_in_at` 计时，访问不续期。起点缺失或已满 7200 秒时先注销，再由视图鉴权。到期或退出不改变排队资格和期限。请求进入时身份有效且命中 accounts、inventory、queues 路由的响应均加 `Cache-Control: no-store`。
+- **本人改密**　[PasswordChangeView](../src/accounts/views.py) 在已登录、POST 与 CSRF 校验后由 [PasswordChangeForm](../src/accounts/forms.py) 复核旧密码并跑四项密码强度校验；成功后写入口令哈希、轮换当前会话键使其他已登录会话失效，再重定向工作台并提示。Nginx 对 `/password/change/` 复用 `la_login` 限速区（10 次/分钟、突发 5）。[页面](../src/accounts/templates/accounts/password_change.html) · [测试](../test/test_password_change.py)
 
 ![到号确认的目标时序](diagrams/confirm-sequence.svg)
 

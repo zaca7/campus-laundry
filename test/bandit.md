@@ -63,3 +63,7 @@ python -m bandit -r src/ -f html -o test/bandit.html
 ## 终版候选复扫（2026-12-24，`7031bcd`）
 
 楼栋表单修复提交 `0e0fff4` 合入后，在 `main@7031bcd` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**57 个 .py 文件、2836 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（较 `28d4f62` 仅 `src/inventory/forms.py` 改动 1 行字段类型与 1 行注释，文件数与有效代码行数不变）。[HTML 报告](bandit.html)已用同一命令重新生成。
+
+## 修改密码功能复扫（2026-12-24 晚，`b26b958`）
+
+新增登录用户自助修改密码视图后，在 `main@b26b958` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**57 个 .py 文件、2848 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（较 `7031bcd` 仅 `src/accounts/views.py` 增加 12 行视图代码，无新增文件）。[HTML 报告](bandit.html)已用同一命令重新生成。
