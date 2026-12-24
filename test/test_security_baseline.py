@@ -161,6 +161,50 @@ class SecurityBaselineTests(TestCase):
             {"username": user.username, "password": password},
         )
 
+    def test_every_page_of_each_role_renders(self):
+        # 页面渲染冒烟：下拉标签之类的错误只有真正打开页面才暴露，合法提交后的跳转不经过渲染
+        campus, building = self.room_a.building.campus, self.room_a.building
+        self.assertIsNone(join_queue(self.student, self.device_a.pk))
+        shared = [
+            ("inventory:device_list", []), ("inventory:device_audit", [self.device_a.pk]),
+            ("inventory:device_audit", [self.device_a.pk], {"log": "queue"}),
+            ("inventory:device_queue", [self.device_a.pk]), ("inventory:room_hours_list", []),
+            ("inventory:room_hours", [self.room_a.pk]), ("inventory:site_ledger_history", []),
+        ]
+        ledger_forms = [("inventory:site_entry_new", [kind]) for kind in ("campus", "building", "room")]
+        ledger_forms += [
+            ("inventory:site_entry_edit", [kind, obj.pk])
+            for kind, obj in (("campus", campus), ("building", building), ("room", self.room_a))
+        ]
+        expectations = {
+            # (用户, 页面, 参数, 查询, 期望状态码)
+            self.logistics: [
+                (name, args, query[0] if query else {}, 200) for name, args, *query in shared
+            ] + [
+                (name, args, {}, 200) for name, args in [
+                    ("accounts:logistics", []), ("accounts:login_locks", []),
+                    ("inventory:device_create", []), ("inventory:device_defaults", []),
+                    ("inventory:manager_assignments", []), ("inventory:site_ledger", []),
+                ]
+            ] + [(name, args, {}, 200) for name, args in ledger_forms],
+            self.manager_a: [
+                (name, args, query[0] if query else {}, 200) for name, args, *query in shared
+            ] + [
+                ("accounts:building_manager", [], {}, 200),
+                ("inventory:queue_timing", [self.device_a.pk], {}, 200),
+            ],
+            self.student: [
+                ("accounts:student", [], {}, 200), ("queues:notifications", [], {}, 200),
+                ("inventory:device_list", [], {}, 200),
+            ],
+        }
+        for user, checks in expectations.items():
+            self.client.force_login(user)
+            for name, args, query, expected in checks:
+                with self.subTest(role=user.username, page=name, args=args):
+                    url = reverse(name, args=args, query=query or None)
+                    self.assertEqual(self.client.get(url).status_code, expected)
+
     def test_login_redirects_only_to_same_origin_targets(self):
         # S-11 / SEC-REQ-05
         password = secrets.token_urlsafe(24)

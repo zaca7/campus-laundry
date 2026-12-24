@@ -109,6 +109,30 @@ class SiteLedgerTests(TestCase):
         self.assertContains(page, "EAST 东校区 → EAST 东校区二期")
         self.assertContains(page, "全部历史")
 
+    def test_every_ledger_form_page_renders(self):
+        # F-35：下拉标签等渲染期错误只有真正打开页面才会暴露——合法 POST 直接跳转，不经过渲染
+        campus, building, room = self.first.room.building.campus, self.first.room.building, self.first.room
+        self.client.force_login(self.logistics)
+        expectations = (
+            ("campus", campus, "园区代码", None),
+            ("building", building, "所属园区", f'value="{campus.pk}"'),
+            ("room", room, "所属楼栋", f'value="{building.pk}"'),
+        )
+        for kind, obj, label, option in expectations:
+            with self.subTest(kind=kind):
+                new_page = self.client.get(ledger_url("site_entry_new", kind))
+                self.assertEqual(new_page.status_code, 200)
+                self.assertContains(new_page, label)
+                edit_page = self.client.get(ledger_url("site_entry_edit", kind, obj.pk))
+                self.assertEqual(edit_page.status_code, 200)
+                self.assertContains(edit_page, f'value="{obj.code}"')
+                for page in (new_page, edit_page):
+                    if option:
+                        self.assertContains(page, option)
+        self.assertEqual(
+            self.client.get(ledger_url("site_entry_edit", "building", uuid4())).status_code, 404
+        )
+
     def test_duplicate_code_rejected_without_audit(self):
         self.client.force_login(self.logistics)
         response = self.client.post(self.campus_new, {"code": "MAIN", "name": "重复主校区"})

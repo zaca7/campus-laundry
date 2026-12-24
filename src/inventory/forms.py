@@ -152,7 +152,8 @@ class CampusForm(forms.ModelForm):
 
 
 class BuildingForm(forms.ModelForm):
-    campus = BuildingChoiceField(
+    # 选项是园区而非楼栋：BuildingChoiceField 的标签会读取 building.campus，不能用于本字段
+    campus = forms.ModelChoiceField(
         queryset=Campus.objects.order_by("code"), label="所属园区", empty_label="选择园区"
     )
 
