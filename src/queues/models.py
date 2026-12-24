@@ -36,6 +36,8 @@ class QueueAction(models.TextChoices):
 
 class QueueEntry(models.Model):
     QUEUED_STATES = (QueueState.WAITING, QueueState.CALLED)
+    # 页面统计展示用：等待、已叫号与检修保位；容量与候排逻辑仍按 QUEUED_STATES。
+    DISPLAY_STATES = (*QUEUED_STATES, QueueState.HELD)
     ACTIVE_STATES = (*QUEUED_STATES, QueueState.IN_USE, QueueState.HELD)
     RESERVED_STATES = (QueueState.CALLED, QueueState.IN_USE)
 

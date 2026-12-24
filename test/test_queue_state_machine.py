@@ -307,6 +307,17 @@ class QueueStateMachineTests(TestCase):
         )
         self.assertContains(self.client.get(self.notifications_url), "本次使用因故障终止")
 
+        # 检修保位也计入排队统计并在排队与调队页展示，但不能调队。
+        self.assertContains(self.manager_client.get(self.list_url), "1 / 5 人")
+        queue_page = self.manager_client.get(reverse("inventory:device_queue", args=[self.first.pk]))
+        self.assertContains(queue_page, "检修保位")
+        self.assertContains(queue_page, "检修保位至")
+        self.assertContains(queue_page, self.other.get_username())
+        self.assertNotContains(queue_page, 'name="target_device"')
+        other_client = Client()
+        other_client.force_login(self.other)
+        self.assertContains(other_client.get(self.list_url), "第 1 位")
+
         room = self.first.room
         room.opens_at, room.closes_at = time(6), time(23)
         room.save(update_fields=["opens_at", "closes_at"])

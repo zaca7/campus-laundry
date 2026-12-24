@@ -62,14 +62,15 @@ def operating_window(room, local_now):
 def people_ahead(entry):
     if entry.state == QueueState.CALLED:
         return 0
-    if entry.state != QueueState.WAITING:
+    if entry.state not in (QueueState.WAITING, QueueState.HELD):
         return None
 
     earlier_in_line = Q(queued_at__lt=entry.queued_at) | Q(
         queued_at=entry.queued_at, pk__lt=entry.pk
     )
     return entry.device.queue_entries.filter(
-        Q(state=QueueState.CALLED) | (Q(state=QueueState.WAITING) & earlier_in_line)
+        Q(state=QueueState.CALLED)
+        | (Q(state__in=(QueueState.WAITING, QueueState.HELD)) & earlier_in_line)
     ).count()
 
 

@@ -14,7 +14,7 @@
       <h1 id="queue-title">{{ device.asset_tag }} · {{ device.name }} 的排队</h1>
       <p>
         {{ device.room.building.campus.name }} · {{ device.room.building.name }} · {{ device.room.name }}
-        · 等待中 {{ entries|length }} / {{ device.queue_limit }} 人
+        · 排队与保位 {{ entries|length }} / {{ device.queue_limit }} 人
       </p>
       <p>
         调队把等待中的记录排到目标设备的队尾，学生会收到站内通知。
@@ -27,16 +27,23 @@
     {% endfor %}
 
     <section aria-labelledby="waiting-title">
-      <h2 id="waiting-title">等待中的记录</h2>
+      <h2 id="waiting-title">等待与检修保位中的记录</h2>
       <ul class="account-panel queue-transfer">
         {% for entry in entries %}
           <li>
             <p>
               第 {{ entry.position }} 位 · 学生 {{ entry.student.get_username }}
-              · 预计等待约 {{ entry.estimate }}
+              · {{ entry.get_state_display }}
+              {% if entry.state == "HELD" and entry.held_until %}
+                · 检修保位至 {{ entry.held_until|date:"Y-m-d H:i:s" }}
+              {% else %}
+                · 预计等待约 {{ entry.estimate }}
+              {% endif %}
               · 排队于 {{ entry.queued_at|date:"Y-m-d H:i:s" }}
             </p>
-            {% if targets %}
+            {% if entry.state == "HELD" %}
+              <p class="queue-note">检修保位中，恢复后按原序继续排队，不能调队。</p>
+            {% elif targets %}
               <form method="post" action="{% url 'queues:transfer' entry.pk %}{% querystring %}">
                 {% csrf_token %}
                 <label for="target-{{ forloop.counter }}">调入</label>
@@ -52,7 +59,7 @@
             {% endif %}
           </li>
         {% empty %}
-          <li>该设备当前没有等待中的排队记录。</li>
+          <li>该设备当前没有排队或检修保位记录。</li>
         {% endfor %}
       </ul>
     </section>

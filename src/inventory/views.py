@@ -86,7 +86,7 @@ def device_list(request):
         Device.objects.filter(room__building_id__in=building_ids)
         .select_related("room__building__campus")
         .annotate(queue_size=Count(
-            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.QUEUED_STATES)
+            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.DISPLAY_STATES)
         ))
         .order_by(
             "room__building__campus__code", "room__building__code", "room__code", "asset_tag"
@@ -249,7 +249,7 @@ def device_queue(request, device_id):
     role = get_role(request.user)
     device = managed_device(request.user, role, device_id)
     entries = list(
-        device.queue_entries.filter(state=QueueState.WAITING)
+        device.queue_entries.filter(state__in=QueueEntry.DISPLAY_STATES)
         .select_related("student").order_by("queued_at", "pk")
     )
     for position, entry in enumerate(entries, start=1):
@@ -267,7 +267,7 @@ def transfer_targets(device, user, role):
         Device.objects.filter(is_online=True).exclude(pk=device.pk)
         .select_related("room__building__campus")
         .annotate(queue_size=Count(
-            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.QUEUED_STATES)
+            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.DISPLAY_STATES)
         ))
         .order_by(
             "room__building__campus__code", "room__building__code", "room__code", "asset_tag"
