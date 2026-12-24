@@ -11,7 +11,7 @@ from .login_security import (
 )
 from .roles import Role
 
-PASSWORD_HELP = "至少 8 位，不能是纯数字、常见口令或与用户名相似。"
+ACCOUNT_FORM_HINT = "至少 8 位，不能是纯数字、常见口令或与用户名相似。"
 
 
 class AccountCreateForm(forms.Form):
@@ -33,7 +33,7 @@ class AccountCreateForm(forms.Form):
         label="初始口令",
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text=PASSWORD_HELP,
+        help_text=ACCOUNT_FORM_HINT,
     )
     password2 = forms.CharField(
         label="确认初始口令",
@@ -68,7 +68,7 @@ class AccountPasswordResetForm(forms.Form):
         label="新初始口令",
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text=PASSWORD_HELP,
+        help_text=ACCOUNT_FORM_HINT,
     )
     new_password2 = forms.CharField(
         label="确认新初始口令",
