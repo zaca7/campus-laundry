@@ -2,7 +2,7 @@
 
 ## 1　引言
 
-本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线；人工调队、台账与排队类图、入队补清与[威胁工作表](threat/README.md)已按当前实现 `fc785ae`（含后勤账号管理与 `accounts/0004_accountchange`，业务代码同 `e204ef5` 并修正 Bandit 常量命名）复核（accounts 迁移 0001–0004；inventory 迁移 0001–0009、queues 0001–0005；0005 仅更新队列动作枚举，新增 `finish-use`）。
+本设计承接 [SRS v2](SRS-v2.md)。原设计图以 `5bc59d1` 为基线；人工调队、台账与排队类图、入队补清与[威胁工作表](threat/README.md)已按当前实现 `9605fca`（含后勤账号管理新建功能与 `accounts/0004–0005`，业务代码同 `fc785ae` 并移除重置口令）复核（accounts 迁移 0001–0005；inventory 迁移 0001–0009、queues 0001–0005；queues 0005 仅更新队列动作枚举，新增 `finish-use`；accounts 0005 仅移除 `AccountChange.action` 的 `reset-password` 选项）。
 
 ## 2　总体架构
 
@@ -37,13 +37,13 @@
 
 QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格。叫号以 `call_id` 区分轮次，以 `confirm_by` 判断到期。QueueOperation 记录状态转换，每次操作最多生成一条通知，每条通知最多一条已读回执。调队操作另存原设备与目标设备，记录本身的创建时间不变。[排队类图源](diagrams/queue-model.puml) · [模型](../src/queues/models.py)
 
-口令由 Django 存储为带盐哈希，应用密钥取自环境，页面只向本人展示排队和通知详情。Django User/Group 绑定唯一业务角色；`AccountChange` 记录后勤新建楼栋管理员/学生账号或重置其初始口令的操作者、目标、动作、角色与时刻，不保存口令或哈希（[迁移 0004](../src/accounts/migrations/0004_accountchange.py)）。设备审计仅留业务所需人员标识、目标、时刻和前后状态。
+口令由 Django 存储为带盐哈希，应用密钥取自环境，页面只向本人展示排队和通知详情。Django User/Group 绑定唯一业务角色；`AccountChange` 记录后勤新建楼栋管理员/学生账号的操作者、目标、动作、角色与时刻，不保存口令或哈希（[迁移 0004](../src/accounts/migrations/0004_accountchange.py)、[0005](../src/accounts/migrations/0005_alter_accountchange_action.py)）。设备审计仅留业务所需人员标识、目标、时刻和前后状态。
 
 ## 4　模块与接口
 
 | 模块 | 入口、职责与当前边界 |
 |---|---|
-| 账号 | `accounts:login/logout` 建立或注销会话。`accounts:password_change` 供已登录用户凭旧密码修改本人密码（当前会话保留、其他会话失效）。`accounts:account_list` 与 `accounts:reset_account_password` 仅后勤可用：新建楼栋管理员或学生账号、重置其初始口令，写 `AccountChange` 审计。[路由](../src/accounts/urls.py) · [视图](../src/accounts/views.py) · [服务](../src/accounts/services.py) · [角色](../src/accounts/roles.py) |
+| 账号 | `accounts:login/logout` 建立或注销会话。`accounts:password_change` 供已登录用户凭旧密码修改本人密码（当前会话保留、其他会话失效）。`accounts:account_list` 仅后勤可用：新建楼栋管理员或学生账号，写 `AccountChange` 审计（不含口令）。[路由](../src/accounts/urls.py) · [视图](../src/accounts/views.py) · [服务](../src/accounts/services.py) · [角色](../src/accounts/roles.py) |
 | 场地台账 | 后勤通过 `inventory:site_ledger` 查看台账，`site_entry_new`、`site_entry_edit` 接收建改表单。`site_ledger_history` 按当前授权展示历史。[路由](../src/inventory/urls.py) · [视图](../src/inventory/views.py) |
 | 设备 | `inventory:device_list` 按角色筛选。`device_operation` 通过 `operate_device` 锁设备、核验楼栋、改变状态并写审计。后勤通过 `device_create` 登记设备并写审计（新设备沿用全局默认排队参数），通过 `device_defaults` 维护全局默认值，通过 `manager_assignments` 绑定或解除楼栋管理员。本楼管理员通过 `queue_timing` 调整单机四项参数。[视图](../src/inventory/views.py) · [服务](../src/inventory/services.py) |
 | 排队 | `queues:join/cancel` 接收 POST。入队按下述顺序处理。取消仅处理本人 WAITING。`queues:transfer` 供后勤与楼栋管理员把等待中的记录排到目标设备队尾：先锁学生，再按主键顺序锁两台设备，核验两端的楼栋授权，结算到期记录后按入队条件复核目标，同事务写入调队操作与通知。[路由](../src/queues/urls.py) · [服务](../src/queues/services.py) |
@@ -64,7 +64,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 - **后勤解锁**　仅后勤可在 `accounts:login_locks` 查看当前锁定和近 24 小时触发事件。`accounts:unlock` 要求 POST 和 CSRF，只更新指定且仍有效的 [LoginAttempt](../src/accounts/models.py)，在该账号事件上写入 `unlocked_by`、`unlocked_at`。重复提交不影响下一次锁定。[视图](../src/accounts/views.py) · [迁移 0003](../src/accounts/migrations/0003_login_lock_events.py)
 - **绝对时限**　[会话中间件](../src/accounts/sessions.py)按登录信号写入的 `logged_in_at` 计时，访问不续期。起点缺失或已满 7200 秒时先注销，再由视图鉴权。到期或退出不改变排队资格和期限。请求进入时身份有效且命中 accounts、inventory、queues 路由的响应均加 `Cache-Control: no-store`。
 - **本人改密**　[PasswordChangeView](../src/accounts/views.py) 在已登录、POST 与 CSRF 校验后由 [PasswordChangeForm](../src/accounts/forms.py) 复核旧密码并跑四项密码强度校验；成功后写入口令哈希、轮换当前会话键使其他已登录会话失效，再重定向工作台并提示。Nginx 对 `/password/change/` 复用 `la_login` 限速区（10 次/分钟、突发 5）。[页面](../src/accounts/templates/accounts/password_change.html) · [测试](../test/test_password_change.py)
-- **账号管理**　仅后勤在 `accounts:account_list` 新建楼栋管理员或学生账号、在 `accounts:reset_account_password` 重置其初始口令。表单校验用户名唯一（忽略大小写）与四项密码强度；[服务](../src/accounts/services.py)在事务内创建用户并绑定唯一角色组（禁止后勤、staff 与超级用户），或更新目标口令哈希并写入 [AccountChange](../src/accounts/models.py)（不存口令）；重置后目标其他已登录会话失效。非后勤 403，越界目标 404，写操作须 POST + CSRF。[视图](../src/accounts/views.py) · [迁移 0004](../src/accounts/migrations/0004_accountchange.py) · [测试](../test/test_account_management.py)
+- **账号管理**　仅后勤在 `accounts:account_list` 新建楼栋管理员或学生账号。表单校验用户名唯一（忽略大小写）与四项密码强度；[服务](../src/accounts/services.py)在事务内创建用户并绑定唯一角色组（禁止后勤、staff 与超级用户），并写入 [AccountChange](../src/accounts/models.py)（不存口令）。非后勤 403，写操作须 POST + CSRF；无网页重置口令、停用或删除入口。[视图](../src/accounts/views.py) · [迁移 0004](../src/accounts/migrations/0004_accountchange.py) / [0005](../src/accounts/migrations/0005_alter_accountchange_action.py) · [测试](../test/test_account_management.py)
 
 ![到号确认的目标时序](diagrams/confirm-sequence.svg)
 
@@ -101,7 +101,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 | 对策类别 | 设计与代码落点 | 验证 |
 |---|---|---|
 | 会话管理 | 登录轮换会话键；登录信号记起点、中间件按绝对 2 小时到期注销（#61）；已登录业务响应 `no-store`；改密后旧会话失效 | S-14、[会话测试](../test/test_absolute_session.py) |
-| RBAC 与对象级权限 | 角色（后勤/楼栋管理员/学生）由服务端判定；楼栋管理员按绑定楼栋过滤，调队须两端授权；学生仅本人记录；台账建改仅后勤，台账历史按楼栋隔离可见且逐侧脱敏（#53）；账号管理页与重置口令仅后勤可用，目标限楼栋管理员/学生（F-36） | S-02/S-03/S-13、S-17、F-35、F-36 |
+| RBAC 与对象级权限 | 角色（后勤/楼栋管理员/学生）由服务端判定；楼栋管理员按绑定楼栋过滤，调队须两端授权；学生仅本人记录；台账建改仅后勤，台账历史按楼栋隔离可见且逐侧脱敏（#53）；账号管理页仅后勤可用，只能新建楼栋管理员/学生账号（F-36） | S-02/S-03/S-13、S-17、F-35、F-36 |
 | 输入输出处理 | 查询全走 ORM 绑定；模板自动转义 + 严格 CSP 中间件（最外层，含 400/404 兜底）；台账审计以 JSON 快照存储而非拼接 | S-05/S-06/S-12、[CSP 回归](../test/test_content_security_policy.py) |
 | CSRF 策略 | 全部状态变更要求 POST + CSRF；安全基线自动发现未登记路由 | S-07/S-10 |
 | 配置管理 | `DJANGO_SECRET_KEY`、数据库口令、`ALLOWED_HOSTS` 全走环境（`settings_ecs` 强制 DEBUG=0 且 Hosts 非空非通配）；数据库账号最小 DML、迁移 DDL 临时授/收；部署态基线见[部署手册](部署手册.md)第 8 节 | `check --deploy` 0 告警、12-17/12-21/12-24 基线复核 |
@@ -110,4 +110,4 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ## 6　错误处理与日志
 
-未登录进入业务页跳转登录；管理越权及非后勤访问账号管理返回 403，账号管理越界目标返回 404，本人范围内找不到待取消记录返回 404。设备筛选格式错误返回 400，不存在或未授权的楼栋/洗衣房 UUID 返回 403，且均不返回设备数据。队满、停运、重复入队、调队目标不合条件或当前状态不支持操作时，页面重定向并提示原因。入队被拒时不新增排队记录，已完成的停运清队和过号处理仍生效。服务端异常对用户显示通用提示；生产环境须关闭 DEBUG，登录失败及业务异常日志须脱敏。部署检查结果见[发布记录](../release/ecs/record-2026-12-24.md)。
+未登录进入业务页跳转登录；管理越权及非后勤访问账号管理返回 403，本人范围内找不到待取消记录返回 404。设备筛选格式错误返回 400，不存在或未授权的楼栋/洗衣房 UUID 返回 403，且均不返回设备数据。队满、停运、重复入队、调队目标不合条件或当前状态不支持操作时，页面重定向并提示原因。入队被拒时不新增排队记录，已完成的停运清队和过号处理仍生效。服务端异常对用户显示通用提示；生产环境须关闭 DEBUG，登录失败及业务异常日志须脱敏。部署检查结果见[发布记录](../release/ecs/record-2026-12-24.md)。

@@ -79,3 +79,7 @@ python -m bandit -r src/ -f html -o test/bandit.html
 ## 后勤账号管理批复扫（2026-12-24 深夜，`fc785ae`）
 
 后勤账号管理（`e204ef5`）合入后新增 `accounts/services.py` 与迁移 `accounts/0004_accountchange.py`，在 `main@e204ef5` 上以同一命令复扫（bandit==1.9.4，`-r src/ -lll`）：59 个 .py 文件、3136 行，报告 1 条低危 B105（`forms.py` 中的提示常量 `PASSWORD_HELP` 被按名称当作硬编码口令字符串）。该字符串是页面提示文案而非凭据；`fc785ae` 将常量改名为 `ACCOUNT_FORM_HINT` 后在 `main@fc785ae` 上复跑：**59 个 .py 文件、3136 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0。[HTML 报告](bandit.html)已用同一命令重新生成。
+
+## 重置口令移除后复扫（2026-12-24 深夜，`9605fca`）
+
+按组长要求移除重置口令功能后，在 `main@9605fca` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**60 个 .py 文件、3073 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（新增迁移 `accounts/0005_alter_accountchange_action.py`，删除重置表单/服务/视图后较 `fc785ae` 的 59 文件 3136 行减少 63 行；无新增告警）。[HTML 报告](bandit.html)已用同一命令重新生成。

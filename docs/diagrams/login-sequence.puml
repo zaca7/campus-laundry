@@ -1,5 +1,5 @@
 @startuml
-title 登录锁定、解锁、改密、账号管理与会话到期 · accounts 0004
+title 登录锁定、解锁、改密、账号管理与会话到期 · accounts 0005
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam sequenceGroupBackgroundColor #F0F6F5
@@ -69,18 +69,18 @@ else 校验通过
   end
 end
 
-== 后勤新建账号或重置初始口令（可选） ==
-U -> M : POST /logistics/accounts/ 或 /logistics/accounts/<pk>/reset-password/
-alt 未登录、非后勤、缺 CSRF 或目标不在楼栋管理员/学生范围
-  M --> U : 跳转登录、403 或 404
+== 后勤新建账号（可选） ==
+U -> M : POST /logistics/accounts/
+alt 未登录、非后勤、缺 CSRF 或角色不是楼栋管理员/学生
+  M --> U : 跳转登录、403 或表单错误
 else 校验通过
-  M -> V : account_list / reset_account_password 与表单
+  M -> V : account_list 与 AccountCreateForm
   alt 用户名重复、口令不满足强度或确认不一致
     V --> U : 返回表单错误，账号与审计不变
   else 通过
-    V -> DB : 新建用户并绑定唯一角色，或更新目标口令哈希
+    V -> DB : 新建用户并绑定唯一角色
     V -> DB : 同事务写入 AccountChange（操作者、目标、动作、角色、时刻；不存口令）
-    V --> U : 重定向账号管理页；重置后目标其他会话失效
+    V --> U : 重定向账号管理页
   end
 end
 
