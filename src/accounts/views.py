@@ -1,9 +1,12 @@
 from datetime import timedelta
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import PasswordChangeView as DjangoPasswordChangeView
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
@@ -13,6 +16,18 @@ from .models import LoginAttempt
 from queues.models import QueueNotification
 
 from .roles import Role, get_role
+
+
+class PasswordChangeView(DjangoPasswordChangeView):
+    """登录用户凭旧密码修改本人密码；当前会话保留，其他会话认证哈希失效。"""
+
+    template_name = "accounts/password_change.html"
+    success_url = reverse_lazy("accounts:home")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "密码已修改，其他已登录会话已失效。")
+        return response
 
 
 @login_required

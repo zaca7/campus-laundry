@@ -37,6 +37,12 @@ server {
         proxy_pass http://unix:/run/campus-laundry/gunicorn.sock;
     }
 
+    location = /password/change/ {
+        limit_req zone=la_login burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://unix:/run/campus-laundry/gunicorn.sock;
+    }
+
     location / {
         proxy_pass http://unix:/run/campus-laundry/gunicorn.sock;
     }

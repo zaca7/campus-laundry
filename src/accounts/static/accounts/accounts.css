@@ -275,6 +275,27 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.account-notice {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: #eaf3eb;
+  margin-block: 1rem;
+}
+
+.password-change-form {
+  display: grid;
+  gap: 1.25rem;
+  max-inline-size: 32rem;
+  margin-block-start: 1.25rem;
+}
+
+.helptext {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.925rem;
+}
+
 @container signin (max-width: 13rem) {
   .password-field:has(.password-toggle:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);

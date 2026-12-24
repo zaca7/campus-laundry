@@ -12,8 +12,12 @@
 {% block content %}
   <div class="workspace">
     <h1>{{ role.label }}工作台</h1>
+    {% for message in messages %}
+      <p class="account-notice" role="status">{{ message }}</p>
+    {% endfor %}
     <nav class="workspace-navigation" aria-label="工作台">
       <a href="{% url 'inventory:device_list' %}">查看洗衣设备</a>
+      · <a href="{% url 'accounts:password_change' %}">修改密码</a>
       {% if role == "logistics" %}
         · <a href="{% url 'accounts:login_locks' %}">登录锁定</a>
       {% endif %}

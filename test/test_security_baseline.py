@@ -32,6 +32,7 @@ DEVICE, ENTRY, ROOM, ASSIGNMENT = uuid4(), uuid4(), uuid4(), 1
 ROUTES = {
     "accounts:login_locks": [], "accounts:unlock": [1],
     "accounts:home": [], "accounts:login": [], "accounts:logout": [],
+    "accounts:password_change": [],
     "accounts:logistics": [], "accounts:building_manager": [], "accounts:student": [],
     "inventory:device_list": [], "inventory:device_create": [], "inventory:device_defaults": [],
         "inventory:manager_assignments": [], "inventory:manager_assignment_remove": [ASSIGNMENT],
@@ -47,14 +48,15 @@ ROUTES = {
 # 接受 POST 的路由，以及其中同时以 GET 展示表单的那部分。
 STATE_CHANGING = {
     "accounts:unlock",
-    "accounts:login", "accounts:logout", "inventory:device_create", "inventory:device_defaults",
+    "accounts:login", "accounts:logout", "accounts:password_change",
+    "inventory:device_create", "inventory:device_defaults",
         "inventory:manager_assignments", "inventory:manager_assignment_remove", "inventory:queue_timing",
     "inventory:site_entry_new", "inventory:site_entry_edit",
     "inventory:room_hours", "inventory:device_operation", "queues:join", "queues:read_notification",
     "queues:cancel", "queues:confirm", "queues:transfer",
 }
 FORM_PAGES = {
-    "accounts:login", "inventory:device_create", "inventory:device_defaults",
+    "accounts:login", "accounts:password_change", "inventory:device_create", "inventory:device_defaults",
         "inventory:manager_assignments", "inventory:queue_timing", "inventory:room_hours",
     "inventory:site_entry_new", "inventory:site_entry_edit",
 }
@@ -166,6 +168,7 @@ class SecurityBaselineTests(TestCase):
         campus, building = self.room_a.building.campus, self.room_a.building
         self.assertIsNone(join_queue(self.student, self.device_a.pk))
         shared = [
+            ("accounts:password_change", []),
             ("inventory:device_list", []), ("inventory:device_audit", [self.device_a.pk]),
             ("inventory:device_audit", [self.device_a.pk], {"log": "queue"}),
             ("inventory:device_queue", [self.device_a.pk]), ("inventory:room_hours_list", []),
@@ -314,7 +317,7 @@ class SecurityBaselineTests(TestCase):
     def test_business_pages_carry_the_browser_security_headers(self):
         # S-15 / SEC-REQ-06
         self.client.force_login(self.student)
-        for name in ("accounts:login", "accounts:student", "inventory:device_list", "queues:notifications"):
+        for name in ("accounts:login", "accounts:student", "accounts:password_change", "inventory:device_list", "queues:notifications"):
             with self.subTest(route=name):
                 response = self.client.get(reverse(name), secure=True)
                 self.assertEqual(response.status_code, 200)
