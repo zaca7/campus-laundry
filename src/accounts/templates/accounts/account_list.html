@@ -26,18 +26,6 @@
       <p class="account-notice" role="status">{{ message }}</p>
     {% endfor %}
 
-    <section class="account-panel" aria-labelledby="logistics-tools-title">
-      <h2 id="logistics-tools-title">园区与设备管理</h2>
-      <p class="workspace-navigation">
-        <a href="{% url 'inventory:device_create' %}">新增设备</a>
-        · <a href="{% url 'inventory:device_defaults' %}">默认参数</a>
-        · <a href="{% url 'inventory:manager_assignments' %}">楼栋授权</a>
-        · <a href="{% url 'inventory:site_ledger' %}">场地台账</a>
-        · <a href="{% url 'inventory:site_ledger_history' %}">台账历史</a>
-        · <a href="{% url 'inventory:room_hours_list' %}">设置洗衣房营业时段</a>
-      </p>
-    </section>
-
     <div class="account-panel">
       <h2>新建账号</h2>
       <form class="account-form" method="post" action="{% url 'accounts:account_list' %}">

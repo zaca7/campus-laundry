@@ -113,8 +113,7 @@ class ManagerAssignmentTests(TestCase):
 
         logistics_client = Client()
         logistics_client.force_login(self.logistics)
-        self.assertContains(logistics_client.get(reverse("accounts:account_list")), self.assignments_url)
-        self.assertNotContains(logistics_client.get(self.list_url), self.assignments_url)
+        self.assertContains(logistics_client.get(self.list_url), self.assignments_url)
         manager_client = Client()
         manager_client.force_login(self.manager)
         self.assertNotContains(manager_client.get(self.list_url), self.assignments_url)

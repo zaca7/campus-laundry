@@ -121,13 +121,16 @@ class DeviceDefaultsTests(TestCase):
         self.assertFalse(DeviceDefaultsChange.objects.exists())
 
         list_url = reverse("inventory:device_list")
-        for user in (self.logistics, self.manager, self.student):
+        for user, visible in (
+            (self.logistics, True), (self.manager, False), (self.student, False)
+        ):
             client = Client()
             client.force_login(user)
-            self.assertNotContains(client.get(list_url), self.url)
-        logistics_client = Client()
-        logistics_client.force_login(self.logistics)
-        self.assertContains(logistics_client.get(reverse("accounts:account_list")), self.url)
+            response = client.get(list_url)
+            if visible:
+                self.assertContains(response, self.url)
+            else:
+                self.assertNotContains(response, self.url)
 
     def test_defaults_validation_and_unchanged_post(self):
         client = Client()
