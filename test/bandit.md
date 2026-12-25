@@ -91,3 +91,7 @@ python -m bandit -r src/ -f html -o test/bandit.html
 ## 账号 CSV 批量导入后复扫（2026-12-24 深夜，`723530c`）
 
 账号管理新增 CSV 批量导入后，在 `main@723530c` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**61 个 .py 文件、3223 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（新增 `src/accounts/importing.py` 解析模块，`forms.py`/`services.py`/`views.py`/`account_list.html` 增加导入表单与整批创建逻辑；无新增告警）。[HTML 报告](bandit.html)已用同一命令重新生成。
+
+## 统一验证批（2026-12-25，`61b6fe7`）
+
+12-24 之后合并的快速发布批次（检修保位展示、5 秒静默轮询、预计占用下限 1 秒迁移 `inventory/0010`、账号管理导航、营业时段仅后勤、调队仅楼栋管理员）统一在 `main@61b6fe7` 上复扫（bandit==1.9.4，`-r src/ -lll`）：**62 个 .py 文件（新增 `inventory/0010_expected_usage_min_1.py`）、3,256 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0；[HTML 报告](bandit.html)由同一命令重新生成。

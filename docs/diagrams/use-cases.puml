@@ -7,17 +7,19 @@ actor "楼栋管理员" as B
 actor "学生" as S
 rectangle "校园洗衣房" {
   usecase "登录、账号管理、改密与退出\nFR-01" as Login
-  usecase "建台账、设权限\nFR-02" as Assets
+  usecase "建台账、设权限、设营业时段\nFR-02 / FR-12" as Assets
   usecase "管理设备、现场核实\nFR-07 / 08" as Site
-  usecase "授权范围内调队、查审计\nFR-09" as Audit
+  usecase "授权楼栋内调队\nFR-09" as Transfer
+  usecase "查看排队与审计\nFR-09" as Observe
   usecase "查设备、容量及时段\nFR-03 / 11 / 12" as Read
   usecase "入队、查排位、取消\nFR-04 / 05" as Queue
   usecase "确认到号、读本人通知\nFR-06 / 10" as Call
 }
 L --> Assets
 L --> Login
-L --> Audit
-B --> Audit
+L --> Observe
+B --> Transfer
+B --> Observe
 B --> Login
 B --> Site
 S --> Login
@@ -25,4 +27,6 @@ S --> Read
 S --> Queue
 S --> Call
 note bottom of Site : 临时上下线也向后勤开放。
+note bottom of Transfer : 调队仅楼栋管理员，调出与调入两端均须在授权楼栋。
+note bottom of Assets : 营业时段仅后勤可查看与修改。
 @enduml

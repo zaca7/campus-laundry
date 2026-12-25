@@ -15,6 +15,8 @@
 - [ECS 部署态安全基线复核记录](../release/ecs/record-2026-12-17.md)
 - [ECS main 部署与云上全量复测记录](../release/ecs/record-2026-12-20.md)
 - [ECS 安全加固批部署记录（含 Nginx 加固与 128 条复测）](../release/ecs/record-2026-12-21.md)
+- [ECS 12-24 十批发布与云上复测记录](../release/ecs/record-2026-12-24.md)
+- [ECS 12-25 快速发布与统一验证记录](../release/ecs/record-2026-12-25.md)
 
 ## 登录验收记录
 
