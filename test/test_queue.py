@@ -170,6 +170,21 @@ class QueueTests(TestCase):
         called.refresh_from_db()
         self.assertEqual(called.state, QueueState.CALLED)
 
+        # 检修保位只计入展示统计，不占容量：4 条等待 + 1 条 HELD、上限 5 时仍显示加入排队。
+        for i in range(4):
+            QueueEntry.objects.create(
+                student=account(f"second-waiting-{i}"), device=self.second,
+            )
+        QueueEntry.objects.create(
+            student=account("held"), device=self.second, state=QueueState.HELD,
+            held_until=timezone.now() + timedelta(hours=1),
+        )
+        Device.objects.filter(pk=self.second.pk).update(queue_limit=5)
+        self.client.force_login(account("new-student"))
+        response = self.client.get(self.list_url)
+        self.assertContains(response, "5 / 5 人")
+        self.assertContains(response, f'action="{reverse("queues:join", args=[self.second.pk])}"')
+
     def test_opening_boundaries_and_all_day_are_checked_when_posted(self):
         room = self.first.room
         room.opens_at, room.closes_at = time(6), time(23)

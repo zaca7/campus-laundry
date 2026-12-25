@@ -85,9 +85,15 @@ def device_list(request):
     devices = (
         Device.objects.filter(room__building_id__in=building_ids)
         .select_related("room__building__campus")
-        .annotate(queue_size=Count(
-            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.DISPLAY_STATES)
-        ))
+        .annotate(
+            # 展示人数含检修保位；容量与候排只按等待和已叫号判断。
+            queue_size=Count(
+                "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.DISPLAY_STATES)
+            ),
+            queued_count=Count(
+                "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.QUEUED_STATES)
+            ),
+        )
         .order_by(
             "room__building__campus__code", "room__building__code", "room__code", "asset_tag"
         )
@@ -136,7 +142,7 @@ def device_list(request):
         if role == Role.STUDENT:
             row.update(
                 estimate=estimated_wait(device, device.queue_size),
-                join_block_reason=join_block_reason(device, device.queue_size, local_now),
+                join_block_reason=join_block_reason(device, device.queued_count, local_now),
             )
         rows.append(row)
     return render(
@@ -269,8 +275,8 @@ def transfer_targets(device, user, role):
     targets = (
         Device.objects.filter(is_online=True).exclude(pk=device.pk)
         .select_related("room__building__campus")
-        .annotate(queue_size=Count(
-            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.DISPLAY_STATES)
+        .annotate(queued_count=Count(
+            "queue_entries", filter=Q(queue_entries__state__in=QueueEntry.QUEUED_STATES)
         ))
         .order_by(
             "room__building__campus__code", "room__building__code", "room__code", "asset_tag"
@@ -288,7 +294,7 @@ def transfer_targets(device, user, role):
             ),
         }
         for target in targets
-        if join_block_reason(target, target.queue_size, local_now) is None
+        if join_block_reason(target, target.queued_count, local_now) is None
     ]
 
 

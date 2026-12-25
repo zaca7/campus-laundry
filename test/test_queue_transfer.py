@@ -333,6 +333,22 @@ class QueueTransferTests(TestCase):
         Device.objects.filter(pk=self.second.pk).update(is_online=False)
         self.assertContains(self.manager_client.get(queue_url), "当前没有可调入的设备")
 
+        # 检修保位只计入展示统计，不占目标容量：4 条等待 + 1 条 HELD、上限 5 时仍列为可调入目标。
+        held_target = Device.objects.create(
+            room=self.first.room, asset_tag="W-A3", name="三号洗衣机",
+            state=DeviceState.IDLE, is_online=True, queue_limit=5,
+        )
+        for i in range(4):
+            QueueEntry.objects.create(
+                student=account(f"held-target-waiting-{i}"), device=held_target,
+            )
+        QueueEntry.objects.create(
+            student=account("held-target"), device=held_target,
+            state=QueueState.HELD, held_until=self.start + timedelta(hours=1),
+        )
+        response = self.manager_client.get(queue_url)
+        self.assertContains(response, f'<option value="{held_target.pk}">W-A3 · 三号洗衣机')
+
     def test_queue_audit_names_only_devices_inside_the_manager_s_buildings(self):
         # S-09 / SEC-REQ-03。管理员只看本楼：调队另一端的设备不显示名称。
         entry = self.join(self.student)
