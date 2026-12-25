@@ -258,11 +258,14 @@ def device_queue(request, device_id):
     return render(request, "inventory/device_queue.html", {
         "device": device, "entries": entries,
         "targets": transfer_targets(device, request.user, role),
+        "can_transfer": role == Role.BUILDING_MANAGER,
     })
 
 
 def transfer_targets(device, user, role):
-    """当前可调入的设备，与入队同一口径；提交时由服务端在锁内重新核对。"""
+    """楼栋管理员当前可调入的设备，与入队同一口径；提交时由服务端在锁内重新核对。"""
+    if role != Role.BUILDING_MANAGER:
+        return []
     targets = (
         Device.objects.filter(is_online=True).exclude(pk=device.pk)
         .select_related("room__building__campus")
@@ -273,9 +276,8 @@ def transfer_targets(device, user, role):
             "room__building__campus__code", "room__building__code", "room__code", "asset_tag"
         )
     )
-    if role == Role.BUILDING_MANAGER:
-        buildings = BuildingManagerAssignment.objects.filter(user=user).values("building_id")
-        targets = targets.filter(room__building_id__in=buildings)
+    buildings = BuildingManagerAssignment.objects.filter(user=user).values("building_id")
+    targets = targets.filter(room__building_id__in=buildings)
     local_now = timezone.localtime()
     return [
         {

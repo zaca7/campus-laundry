@@ -48,6 +48,8 @@ def confirm(request, entry_id):
 @login_required
 @require_POST
 def transfer(request, entry_id):
+    if get_role(request.user) != Role.BUILDING_MANAGER:
+        raise PermissionDenied
     form = TransferForm(request.POST)
     if form.is_valid():
         reason = transfer_queue(request.user, entry_id, form.cleaned_data["target_device"])

@@ -141,7 +141,7 @@
                 {% endif %}
                 {% if role != "student" %}
                   <div class="device-actions">
-                    <a href="{% url 'inventory:device_queue' device.pk %}{% querystring %}">排队与调队</a>
+                    <a href="{% url 'inventory:device_queue' device.pk %}{% querystring %}">{% if role == "building_manager" %}排队与调队{% else %}查看排队{% endif %}</a>
                     <a href="{% url 'inventory:device_audit' device.pk %}">操作审计</a>
                     {% if role == "building_manager" %}
                       <a href="{% url 'inventory:queue_timing' device.pk %}{% querystring %}">排队时限</a>

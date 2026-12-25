@@ -43,13 +43,18 @@ class QueueTransferTests(TestCase):
         cls.manager = account("manager", Role.BUILDING_MANAGER)
         cls.outside = account("outside-manager", Role.BUILDING_MANAGER)
         cls.logistics = account("logistics", Role.LOGISTICS)
+        cls.multi = account("multi-manager", Role.BUILDING_MANAGER)
         BuildingManagerAssignment.objects.create(user=cls.manager, building=cls.first.room.building)
         BuildingManagerAssignment.objects.create(user=cls.outside, building=building)
+        BuildingManagerAssignment.objects.create(user=cls.multi, building=cls.first.room.building)
+        BuildingManagerAssignment.objects.create(user=cls.multi, building=building)
 
     def setUp(self):
         self.client.force_login(self.student)
         self.manager_client = Client()
         self.manager_client.force_login(self.manager)
+        self.multi_client = Client()
+        self.multi_client.force_login(self.multi)
         self.logistics_client = Client()
         self.logistics_client.force_login(self.logistics)
         self.list_url = reverse("inventory:device_list")
@@ -122,6 +127,8 @@ class QueueTransferTests(TestCase):
             (self.outside, entry, self.second),
             (self.manager, entry, self.other_building),
             (self.manager, remote, self.second),
+            (self.logistics, entry, self.second),
+            (self.logistics, remote, self.second),
         ]
         for user, record, target in attempts:
             with self.subTest(user=user.username, record=record.pk):
@@ -144,8 +151,8 @@ class QueueTransferTests(TestCase):
         self.assertFalse(QueueOperation.objects.filter(action=QueueAction.TRANSFER).exists())
         self.assertFalse(QueueNotification.objects.filter(operation__action=QueueAction.TRANSFER).exists())
 
-        # 后勤可跨楼栋调队。
-        response = self.logistics_client.post(
+        # 同时获授权两栋楼的管理员可跨楼调队。
+        response = self.multi_client.post(
             transfer_url(remote), {"target_device": self.second.pk}, follow=True
         )
         self.assertContains(response, "已调队")
@@ -153,7 +160,7 @@ class QueueTransferTests(TestCase):
         self.assertEqual(remote.device_id, self.second.pk)
         operation = QueueOperation.objects.get(action=QueueAction.TRANSFER)
         self.assertEqual((operation.actor, operation.previous_device, operation.next_device), (
-            self.logistics, self.other_building, self.second,
+            self.multi, self.other_building, self.second,
         ))
 
     def test_records_that_are_not_waiting_cannot_be_transferred(self):
@@ -188,7 +195,7 @@ class QueueTransferTests(TestCase):
             (self.manager_client, self.second, {"state": DeviceState.MAINTENANCE}, local + "检修中，暂不能排队。"),
             (self.manager_client, self.second, {"state": DeviceState.UNKNOWN}, local + "状态不明，暂不能排队。"),
             (self.manager_client, self.second, {"is_online": False}, local + "设备已下线。"),
-            (self.logistics_client, self.other_building, {}, remote + "洗衣房未开放，下次开放为今天 10:00。"),
+            (self.multi_client, self.other_building, {}, remote + "洗衣房未开放，下次开放为今天 10:00。"),
         ]
         with at(self.start):
             for client, target, changes, message in cases:
@@ -219,7 +226,7 @@ class QueueTransferTests(TestCase):
 
         # 原洗衣房已关门而定时任务漏跑：记录被停运清队，不再调队。
         with at(self.start.replace(hour=23, minute=30)):
-            reason = transfer_queue(self.logistics, entry.pk, target.pk)
+            reason = transfer_queue(self.multi, entry.pk, target.pk)
         self.assertEqual(reason, "这条记录已不在等待状态，不能调队。")
         entry.refresh_from_db()
         self.assertEqual(entry.state, QueueState.CANCELLED)
@@ -228,7 +235,7 @@ class QueueTransferTests(TestCase):
         # 目标设备上有到期未确认的叫号：先按过号移到队尾，再排到其后。
         with at(self.start.replace(minute=20)):
             late = self.join(account("late"))
-            self.assertIsNone(transfer_queue(self.logistics, late.pk, target.pk))
+            self.assertIsNone(transfer_queue(self.multi, late.pk, target.pk))
         missed.refresh_from_db()
         behind = QueueEntry.objects.get(student__username="behind")
         late.refresh_from_db()
@@ -247,7 +254,7 @@ class QueueTransferTests(TestCase):
             entry = self.join(self.student)
             stale = self.join(account("stale"), self.other_building)
         with at(self.start.replace(day=11, hour=8)):
-            self.assertIsNone(transfer_queue(self.logistics, entry.pk, self.other_building.pk))
+            self.assertIsNone(transfer_queue(self.multi, entry.pk, self.other_building.pk))
             call_command("advance_queues")
         entry.refresh_from_db()
         stale.refresh_from_db()
@@ -270,7 +277,10 @@ class QueueTransferTests(TestCase):
                     self.manager_client.post(url, payload, follow=True), "请选择要调入的设备"
                 )
         self.assertEqual(
-            self.logistics_client.post(url, {"target_device": uuid4()}).status_code, 404
+            self.logistics_client.post(url, {"target_device": self.second.pk}).status_code, 403
+        )
+        self.assertEqual(
+            self.manager_client.post(url, {"target_device": uuid4()}).status_code, 403
         )
         entry.refresh_from_db()
         self.assertEqual((entry.state, entry.device_id), (QueueState.WAITING, self.first.pk))
@@ -311,17 +321,22 @@ class QueueTransferTests(TestCase):
         outside_client.force_login(self.outside)
         self.assertEqual(outside_client.get(queue_url).status_code, 403)
 
+        logistics_devices = self.logistics_client.get(self.list_url)
+        self.assertContains(logistics_devices, "查看排队")
+        self.assertNotContains(logistics_devices, ">排队与调队<")
+        logistics_queue = self.logistics_client.get(queue_url)
+        self.assertEqual(logistics_queue.status_code, 200)
+        self.assertContains(logistics_queue, "调队由楼栋管理员操作")
+        self.assertNotContains(logistics_queue, transfer_url(entry))
+        self.assertNotContains(logistics_queue, 'name="target_device"')
+
         Device.objects.filter(pk=self.second.pk).update(is_online=False)
-        response = self.logistics_client.get(queue_url)
-        self.assertContains(response, f'<option value="{self.other_building.pk}">')
-        self.assertNotContains(response, f'<option value="{self.second.pk}"')
-        Device.objects.filter(pk=self.other_building.pk).update(state=DeviceState.MAINTENANCE)
-        self.assertContains(self.logistics_client.get(queue_url), "当前没有可调入的设备")
+        self.assertContains(self.manager_client.get(queue_url), "当前没有可调入的设备")
 
     def test_queue_audit_names_only_devices_inside_the_manager_s_buildings(self):
         # S-09 / SEC-REQ-03。管理员只看本楼：调队另一端的设备不显示名称。
         entry = self.join(self.student)
-        self.assertIsNone(transfer_queue(self.logistics, entry.pk, self.other_building.pk))
+        self.assertIsNone(transfer_queue(self.multi, entry.pk, self.other_building.pk))
         response = self.manager_client.get(self.audit_url(self.first))
         self.assertContains(
             response, "设备 W-A1 · 一号洗衣机（宿舍甲栋 · 一楼洗衣房） → 其他楼栋设备"
@@ -374,11 +389,13 @@ class QueueTransferConcurrencyTests(TransactionTestCase):
             QueueEntry.objects.create(student=account("mover-b"), device=second),
         ]
         origins = [mover.device_id for mover in movers]
-        logistics = account("logistics", Role.LOGISTICS)
+        manager = account("multi-manager", Role.BUILDING_MANAGER)
+        BuildingManagerAssignment.objects.create(user=manager, building=first.room.building)
+        BuildingManagerAssignment.objects.create(user=manager, building=building)
 
         results = self.race([
-            lambda: transfer_queue(logistics, movers[0].pk, target.pk),
-            lambda: transfer_queue(logistics, movers[1].pk, target.pk),
+            lambda: transfer_queue(manager, movers[0].pk, target.pk),
+            lambda: transfer_queue(manager, movers[1].pk, target.pk),
         ])
 
         self.assertEqual(sum(result is None for result in results), 1)

@@ -14,8 +14,6 @@ from inventory.models import BuildingManagerAssignment, Device, DeviceAction, De
 
 from .models import QueueAction, QueueEntry, QueueNotification, QueueOperation, QueueState
 
-STAFF_ROLES = (Role.LOGISTICS, Role.BUILDING_MANAGER)
-
 
 def estimated_wait(device, people_ahead):
     minutes = (people_ahead * device.expected_usage_seconds + 59) // 60
@@ -378,12 +376,13 @@ def restore_held_queue(device, actor, now):
 def transfer_queue(operator, entry_id, target_device_id):
     """人工调队：把等待中的记录排到目标设备队尾。FR-09 / SEC-REQ-03、11 / T-06。
 
+    仅楼栋管理员可调队，且调出与调入两端设备须同时属于其授权楼栋。
     仅处理等待中的记录。到号、使用中持有设备资格，检修保位按原序等待恢复，均不调。
     目标须满足入队条件（在线、营业中、可排队状态、队列未满）。成功返回 None，
     记录不合条件时返回原因，越权抛出 403 且不写入任何数据。
     """
     role = get_role(operator)
-    if role not in STAFF_ROLES:
+    if role != Role.BUILDING_MANAGER:
         raise PermissionDenied
 
     with transaction.atomic():
@@ -402,19 +401,16 @@ def transfer_queue(operator, entry_id, target_device_id):
         }
         source, target = devices[reference.device_id], devices.get(target_device_id)
         if target is None:
-            if role == Role.LOGISTICS:
-                raise Http404
             raise PermissionDenied
-        if role == Role.BUILDING_MANAGER:
-            # 管理员只能在本楼调队：调出与调入两端的设备须同时属于授权楼栋。
-            buildings = {source.room.building_id, target.room.building_id}
-            assigned = set(
-                BuildingManagerAssignment.objects.select_for_update()
-                .filter(user=operator, building_id__in=buildings)
-                .values_list("building_id", flat=True)
-            )
-            if not buildings <= assigned:
-                raise PermissionDenied
+        # 楼栋管理员只能在本楼调队：调出与调入两端的设备须同时属于授权楼栋。
+        buildings = {source.room.building_id, target.room.building_id}
+        assigned = set(
+            BuildingManagerAssignment.objects.select_for_update()
+            .filter(user=operator, building_id__in=buildings)
+            .values_list("building_id", flat=True)
+        )
+        if not buildings <= assigned:
+            raise PermissionDenied
 
         entry = get_object_or_404(QueueEntry.objects.select_for_update(), pk=entry_id)
         if entry.device_id != reference.device_id:

@@ -1,7 +1,7 @@
 {% extends "accounts/base.html" %}
 {% load static %}
 
-{% block title %}排队与调队{% endblock %}
+{% block title %}{% if can_transfer %}排队与调队{% else %}排队情况{% endif %}{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
@@ -16,10 +16,14 @@
         {{ device.room.building.campus.name }} · {{ device.room.building.name }} · {{ device.room.name }}
         · 排队与保位 {{ entries|length }} / {{ device.queue_limit }} 人
       </p>
-      <p>
-        调队把等待中的记录排到目标设备的队尾，学生会收到站内通知。
-        已到号、使用中和检修保位的记录不能调队。
-      </p>
+      {% if can_transfer %}
+        <p>
+          调队把等待中的记录排到目标设备的队尾，学生会收到站内通知。
+          已到号、使用中和检修保位的记录不能调队。
+        </p>
+      {% else %}
+        <p>可查看该设备的排队与检修保位情况；调队由楼栋管理员操作。</p>
+      {% endif %}
     </section>
 
     {% for message in messages %}
@@ -43,19 +47,21 @@
             </p>
             {% if entry.state == "HELD" %}
               <p class="queue-note">检修保位中，恢复后按原序继续排队，不能调队。</p>
-            {% elif targets %}
-              <form method="post" action="{% url 'queues:transfer' entry.pk %}{% querystring %}">
-                {% csrf_token %}
-                <label for="target-{{ forloop.counter }}">调入</label>
-                <select id="target-{{ forloop.counter }}" name="target_device">
-                  {% for target in targets %}
-                    <option value="{{ target.pk }}">{{ target.label }}</option>
-                  {% endfor %}
-                </select>
-                <button class="button button-outline" type="submit">调队</button>
-              </form>
-            {% else %}
-              <p class="queue-note">当前没有可调入的设备。</p>
+            {% elif can_transfer %}
+              {% if targets %}
+                <form method="post" action="{% url 'queues:transfer' entry.pk %}{% querystring %}">
+                  {% csrf_token %}
+                  <label for="target-{{ forloop.counter }}">调入</label>
+                  <select id="target-{{ forloop.counter }}" name="target_device">
+                    {% for target in targets %}
+                      <option value="{{ target.pk }}">{{ target.label }}</option>
+                    {% endfor %}
+                  </select>
+                  <button class="button button-outline" type="submit">调队</button>
+                </form>
+              {% else %}
+                <p class="queue-note">当前没有可调入的设备。</p>
+              {% endif %}
             {% endif %}
           </li>
         {% empty %}
