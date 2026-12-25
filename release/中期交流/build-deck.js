@@ -76,7 +76,7 @@ t(s, { x: 5.55, y: 5.55, w: 7.28, h: 0.75, fontSize: 13.5, color: TEXT, valign: 
   t(s, { x, y: 6.05, w: 2.9, h: 0.55, fontSize: 32, bold: true, color: PRIMARY, text: n });
   t(s, { x, y: 6.62, w: 2.9, h: 0.3, fontSize: 12, color: MUTED, text: label });
 });
-sourceLine(s, "来源：组会决议《2026-12-03 首周规则冻结》 · SRS v2（docs/SRS-v2.md） · 用例图源 docs/diagrams/use-cases.puml");
+sourceLine(s, "来源：组会决议《2026-12-03 首周规则冻结》 · SRS v2（docs/需求规格说明书.md） · 用例图源 docs/diagrams/use-cases.puml");
 pageNum(s, 2);
 s.addNotes("约 1.5 分钟。讲三端边界一句带过；规则表挑 R3（全局一条）与 R4（6 小时解散）讲为什么——防囤号、防无限保位。强调「冻结机制」：数字有唯一权威来源。");
 
@@ -127,7 +127,7 @@ t(s, { x: 9.2, y: 1.42, w: 3.63, h: 0.35, fontSize: 15, bold: true, color: PRIMA
   t(s, { x: x + 0.26, y: 5.56, w: 3.45, h: 0.34, fontSize: 14.5, bold: true, color: PRIMARY, text: h });
   t(s, { x: x + 0.26, y: 5.92, w: 3.45, h: 0.6, fontSize: 11.5, color: TEXT, text: d });
 });
-sourceLine(s, "来源：SDD（docs/SDD.md）· 组件图源 docs/diagrams/components.puml · 数据字典（11 表 82 字段）");
+sourceLine(s, "来源：SDD（docs/设计说明书.md）· 组件图源 docs/diagrams/components.puml · 数据字典（11 表 82 字段）");
 pageNum(s, 3);
 s.addNotes("约 1 分钟。指组件图讲依赖方向单向、ORM 收口；右侧四条决策各念标题即可，细节留给证据链页。");
 
