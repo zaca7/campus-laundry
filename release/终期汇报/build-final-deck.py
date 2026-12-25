@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""生成终期汇报 PPT 初稿（沿用中期交大模板版式）。
+"""生成终期汇报 PPT 初稿（采用《4.深海金芒-许歆瑶》模板）。
 
 用法：python build-final-deck.py
-输入：交大通用模板 + 仓库图表/截图（docs/images/check-deploy-f09b41e.png）
-输出：release/终期汇报/终期汇报PPT_v1.pptx（11 页正文 + 1 页备份）
+输入：4.深海金芒-许歆瑶模板 + 仓库图表/截图（docs/images/check-deploy-f09b41e.png）
+输出：release/终期汇报/终期汇报PPT_v1.pptx（12 页正文 + 1 页备份）
 """
 import os
 from lxml import etree
@@ -17,29 +17,29 @@ from pptx.oxml.ns import qn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-TEMPLATE = r'D:\前P盘\SJTU\交大PPT模版\交大PPT模版\0.上海交通大学通用PPT模板.pptx'
+TEMPLATE = r'D:\前P盘\SJTU\交大PPT模版\交大PPT模版\4.深海金芒-许歆瑶.pptx'
 OUT = os.path.join(HERE, '终期汇报PPT_v1.pptx')
 CHECK_IMG = os.path.join(ROOT, 'docs', 'images', 'check-deploy-f09b41e.png')
 
 W, H, M = 13.333, 7.5, 0.5
 FONT = 'Microsoft YaHei'
 
-RED = RGBColor(0xC8, 0x16, 0x1E)
-DARKRED = RGBColor(0x8E, 0x10, 0x16)
+RED = RGBColor(0x00, 0x3F, 0x98)
+DARKRED = RGBColor(0x00, 0x2A, 0x66)
 DARK = RGBColor(0x1B, 0x1C, 0x21)
 MUTED = RGBColor(0x59, 0x59, 0x59)
-TINT = RGBColor(0xFC, 0xEC, 0xEA)
-LINE = RGBColor(0xD8, 0xD8, 0xD8)
-BOXLINE = RGBColor(0xD0, 0xD0, 0xD0)
-ORANGE = RGBColor(0xC2, 0x41, 0x0C)
-ORANGE_TINT = RGBColor(0xFD, 0xF1, 0xEA)
-ORANGE_DESC = RGBColor(0xFF, 0xF0, 0xE6)
+TINT = RGBColor(0xEE, 0xF4, 0xFC)
+LINE = RGBColor(0xD7, 0xDE, 0xE9)
+BOXLINE = RGBColor(0xC9, 0xD4, 0xE2)
+ORANGE = RGBColor(0xB0, 0x86, 0x45)
+ORANGE_TINT = RGBColor(0xFB, 0xF5, 0xE9)
+ORANGE_DESC = RGBColor(0xFF, 0xF8, 0xEC)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
-PINK = RGBColor(0xFF, 0xD9, 0xDB)
-GREEN = RGBColor(0x0E, 0x6B, 0x5C)
-GREEN_TINT = RGBColor(0xEE, 0xF6, 0xF3)
-SHADOW_CLR = '1B1C21'
-TOTAL = 11
+PINK = RGBColor(0xDC, 0xE8, 0xFA)
+GREEN = RGBColor(0x8A, 0x6A, 0x2F)
+GREEN_TINT = RGBColor(0xFA, 0xF3, 0xE4)
+SHADOW_CLR = '0A2A5E'
+TOTAL = 12
 
 
 def style_run(run, size, bold=False, color=DARK, spc=None):
@@ -241,15 +241,16 @@ def add_table(slide, rows, x, y, col_w, row_h, size=13):
 
 
 def page_title(slide, text):
-    return t(slide, 1.18, 0.06, 10.60, 0.63, text, 27, bold=True, color=WHITE)
+    return t(slide, 1.08, 0.10, 11.15, 0.70, text, 24, bold=True, color=WHITE,
+             align=PP_ALIGN.CENTER)
 
 
 def source_line(slide, txt):
-    return t(slide, M, H - 0.46, 11.0, 0.32, txt, 10.5, color=MUTED)
+    return t(slide, M, 7.02, 11.0, 0.28, txt, 10, color=MUTED)
 
 
 def page_num(slide, n):
-    return t(slide, W - 1.0, H - 0.42, 0.6, 0.3, '%d / %d' % (n, TOTAL), 11,
+    return t(slide, W - 1.0, 7.02, 0.6, 0.28, '%d / %d' % (n, TOTAL), 10.5,
              color=MUTED, align=PP_ALIGN.RIGHT)
 
 
@@ -278,37 +279,29 @@ for el in list(lst):
     lst.remove(el)
 layouts = prs.slide_masters[0].slide_layouts
 
-for nm, yy in (('直接连接符 11', 1.42), ('直接连接符 12', 3.52)):
-    sh = find_shape(layouts[0], nm)
-    sh.left, sh.top, sh.width = Inches(0.72), Inches(yy), Inches(7.48)
-band = find_shape(layouts[7], '图片 3')
-band._element.getparent().remove(band._element)
-for nm in ('直接连接符 12', '直接连接符 13'):
-    sh = find_shape(layouts[10], nm)
-    sh._element.getparent().remove(sh._element)
-logo = find_shape(layouts[10], '图片 18')
-logo.left, logo.top = Inches(11.75), Inches(0.28)
-logo.width = logo.height = Inches(1.15)
-
 # ------------------------------------------------------------------ 第 1 页 --
 s = prs.slides.add_slide(layouts[0])
-t(s, 0.75, 0.65, 7.4, 0.36, 'NIS3368 安全开发模型及安全编程 · 终期项目汇报',
-  13.5, color=MUTED, spc=1.5)
-t(s, 0.72, 1.38, 7.4, 1.85, '校园洗衣房运营\n与排队系统', 49, bold=True, color=RED)
-t(s, 0.75, 3.45, 7.2, 0.45, '三端协同的校园洗衣房设备管理与排队平台', 19, color=DARK)
-t(s, 0.75, 4.12, 7.2, 0.36, '需求规格 · 系统设计 · 编码测试 · 部署运维', 14, color=MUTED)
+t(s, 0.75, 0.78, 11.8, 0.34, 'NIS3368 安全开发模型及安全编程 · 终期项目汇报',
+  12.5, color=WHITE, align=PP_ALIGN.CENTER, spc=1.5)
+t(s, 0.62, 1.18, 12.1, 1.85, '校园洗衣房运营\n与排队系统', 42, bold=True, color=WHITE,
+  align=PP_ALIGN.CENTER)
+t(s, 0.75, 3.72, 11.8, 0.45, '三端协同的校园洗衣房设备管理与排队平台', 19, color=RED,
+  align=PP_ALIGN.CENTER)
+t(s, 0.75, 4.30, 11.8, 0.36, '需求规格 · 系统设计 · 编码测试 · 部署运维', 13.5,
+  color=MUTED, align=PP_ALIGN.CENTER)
 for i, (k, v) in enumerate([('A', '项目经理'), ('B', '需求与设计'),
                             ('C', '开发与部署'), ('D', '测试与安全')]):
-    chip(s, 0.75 + i * 1.78, 5.05, 1.62, 0.64, '%s · %s' % (k, v), fill=RED,
+    chip(s, 2.64 + i * 2.02, 4.90, 1.82, 0.62, '%s · %s' % (k, v), fill=RED,
          size=14, radius=0.09)
-t(s, 0.75, 6.15, 7.4, 0.32,
+t(s, 5.55, 5.88, 7.25, 0.32,
   '演示环境：https://116.63.14.96/  ·  代码仓库：github.com/zaca7/campus-laundry',
-  12.5, color=MUTED)
-t(s, 0.75, 6.60, 7.0, 0.32, '2026 年 12 月 · 终期答辩', 13, color=MUTED)
+  12, color=MUTED, align=PP_ALIGN.RIGHT)
+t(s, 5.55, 6.28, 7.25, 0.32, '2026 年 12 月 · 终期答辩', 13, color=RED,
+  align=PP_ALIGN.RIGHT)
 set_notes(s, '开场 20 秒：一句话定位项目；说明本次答辩按「系统演示→安全证据链→总结体会」展开。')
 
 # ------------------------------------------------------------------ 第 2 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '背景与范围：三类角色，一条可验证的排队主链')
 t(s, M, 1.08, 6.1, 0.32, '三类角色与职责边界', 15, bold=True, color=RED)
 roles = [
@@ -347,7 +340,7 @@ page_num(s, 2)
 set_notes(s, '约 45 秒：三类角色一句话带过；范围强调“做/不做”边界；数字条为后文证据链编号铺垫。')
 
 # ------------------------------------------------------------------ 第 3 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '核心规则：把业务争议冻结成可测试的数字')
 rules = [
     ('R1', '到号确认窗口', '10 分钟（300–1200 秒）', '过期即过号；检修保位保留剩余窗口'),
@@ -387,7 +380,7 @@ page_num(s, 3)
 set_notes(s, '约 40 秒：规则表只挑 R3、R4、Q1 讲设计意图：防囤号、防无限保位、检修保位不计容量但展示；右侧权限边界为证据链①铺垫。')
 
 # ------------------------------------------------------------------ 第 4 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '系统设计：分层架构，安全约束落在代码里')
 
 
@@ -442,7 +435,7 @@ page_num(s, 4)
 set_notes(s, '约 40 秒：讲组件依赖单向、ORM 收口、数据规模与部署安全边界；不逐个展开模块。')
 
 # ------------------------------------------------------------------ 第 5 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '系统演示：从登录到使用到期释放的完整闭环')
 steps = [
     ('1', '登录与设备列表', '学生登录进入工作台；设备列表展示在线状态、开放时段、排队人数\n5 秒静默轮询更新，不显示轮询状态小字'),
@@ -478,7 +471,7 @@ page_num(s, 5)
 set_notes(s, '现场演示约 4 分钟：先学生登录入队，第二名学生入队；管理员展示权限/参数并预先把目标设备预计占用调成 1 秒；等待定时推进，学生收到叫号通知并确认；下一次推进后使用到期、收到取衣通知、设备回空闲、下一位叫号。若等待超过 60 秒，说明 systemd timer 每分钟触发；故障时切备用录屏。')
 
 # ------------------------------------------------------------------ 第 6 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '安全证据链①：越权与对象级权限')
 t(s, M, 1.06, 12.3, 0.34,
   '以「跨楼栋调队 / 管理操作」为例：滥用用例 → 威胁 → 安全需求 → 代码落点 → 测试验证',
@@ -511,7 +504,7 @@ page_num(s, 6)
 set_notes(s, '约 70 秒：逐节点念编号；重点说明 2026-12-25 权限收敛后的三条边界：营业时段仅后勤、调队仅楼栋管理员两端授权、后勤排队页只读；强调 403 + 数据库回读零变化双断言。')
 
 # ------------------------------------------------------------------ 第 7 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '安全证据链②：并发、唯一性与事务边界')
 t(s, M, 1.06, 12.3, 0.34,
   'M-05 非法或重复取得资格 → T-05 / T-07 → SEC-REQ-09 / 10 / 13 → 锁 + 约束 → MySQL 独立连接验证',
@@ -551,7 +544,7 @@ page_num(s, 7)
 set_notes(s, '约 50 秒：强调“SQLite 行锁用例跳过、云上同款 MySQL 实测”是并发证据的关键；C-01/C-02/C-03 分别对应重复入队、同设备分配/确认、最后名额。')
 
 # ------------------------------------------------------------------ 第 8 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '安全全景：覆盖面、扫描器与手工验证')
 t(s, M, 1.08, 6.1, 0.32, '10 条威胁覆盖 STRIDE 六类', 14.5, bold=True, color=RED)
 stride = [('S', '仿冒', 1), ('T', '篡改', 4), ('R', '抵赖', 1),
@@ -589,7 +582,7 @@ page_num(s, 8)
 set_notes(s, '约 40 秒：左侧展示 STRIDE 六类、13 条安全需求和五类手工验证；右侧三个大数字讲扫描器与部署检查；说明 10 项部署态发现均已关闭或有书面接受记录。')
 
 # ------------------------------------------------------------------ 第 9 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '测试与质量：159 条自动化 + 部署同款 MySQL 复测')
 metrics = [
     ('159', '自动化测试', '本地 SQLite：152 通过 + 7 行锁跳过'),
@@ -622,7 +615,7 @@ page_num(s, 9)
 set_notes(s, '约 30 秒：四个数字 + 缺陷表四行；强调缺陷不是被隐藏的，而是都有修复提交与回归证据。')
 
 # ------------------------------------------------------------------ 第 10 页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '部署与运维：单机拓扑，安全边界清晰')
 # 简化部署链
 deploy = [
@@ -671,8 +664,8 @@ set_notes(s, '约 35 秒：指部署链讲 HTTPS 终止、Unix socket、DEBUG=Fa
 
 # ------------------------------------------------------------------ 第 11 页 --
 s = prs.slides.add_slide(layouts[10])
-t(s, M, 0.48, 12.3, 0.66, '总结与体会', 32, bold=True, color=WHITE)
-t(s, M, 1.35, 5.95, 0.34, '我们做对了什么', 15, bold=True, color=PINK)
+page_title(s, '总结与体会')
+t(s, M, 1.10, 5.95, 0.32, '我们做对了什么', 15, bold=True, color=RED)
 left = [
     ('规则先冻结', 'R/Q/T 数字与角色边界进入 SRS/FR/SEC-REQ，变更有决议与记录'),
     ('威胁驱动设计', '10 条威胁 / STRIDE 六类 → 13 条可度量 SEC-REQ → 代码落点 → 自动化验证'),
@@ -680,29 +673,44 @@ left = [
     ('一致性与复核', '文档↔实现复核发现并修复 HELD 容量口径（f09b41e），发布/回滚可操作'),
 ]
 for i, (h_, d_) in enumerate(left):
-    y = 1.80 + i * 1.08
-    chip(s, M, y + 0.03, 0.36, 0.36, str(i + 1), fill=DARKRED, size=12, color=PINK)
-    t(s, M + 0.55, y, 5.35, 0.32, h_, 15.5, bold=True, color=WHITE)
-    t(s, M + 0.55, y + 0.35, 5.35, 0.55, d_, 11.5, color=PINK)
-t(s, 6.85, 1.35, 5.95, 0.34, '踩过的坑与边界', 15, bold=True, color=PINK)
+    y = 1.52 + i * 1.12
+    card(s, M, y, 5.95, 0.98, WHITE if i % 2 else TINT)
+    chip(s, M + 0.16, y + 0.14, 0.36, 0.36, str(i + 1), fill=RED, size=12, color=WHITE)
+    t(s, M + 0.66, y + 0.10, 5.05, 0.30, h_, 14.5, bold=True, color=DARK)
+    t(s, M + 0.66, y + 0.43, 5.05, 0.48, d_, 10.8, color=MUTED)
+t(s, 6.85, 1.10, 5.98, 0.32, '踩过的坑与边界', 15, bold=True, color=RED)
 right = [
     ('权限不能重叠', '营业时段仅后勤、调队仅楼栋管理员；后勤排队页只读'),
     ('并发要真机验证', 'SQLite 跳过的 7 条行锁用例，在部署同款 MySQL 8.0.46 全部通过'),
     ('边界要说清楚', '单机部署、自签证书、ZAP 被动扫描覆盖 28d4f62（其后无新增路由）'),
 ]
 for i, (h_, d_) in enumerate(right):
-    y = 1.80 + i * 1.25
-    chip(s, 6.85, y + 0.03, 0.36, 0.36, str(i + 1), fill=DARKRED, size=12, color=PINK)
-    t(s, 7.40, y, 5.40, 0.32, h_, 15.5, bold=True, color=WHITE)
-    t(s, 7.40, y + 0.35, 5.40, 0.68, d_, 11.5, color=PINK)
-line_shape(s, M, 6.08, 12.33, 0, color=DARKRED, width=1.0, arrow=False)
-t(s, M, 6.16, 12.3, 0.62,
+    y = 1.52 + i * 1.48
+    card(s, 6.85, y, 5.98, 1.30, GREEN_TINT if i == 2 else WHITE)
+    chip(s, 7.02, y + 0.18, 0.36, 0.36, str(i + 1), fill=ORANGE, size=12, color=WHITE)
+    t(s, 7.52, y + 0.12, 5.05, 0.30, h_, 14.5, bold=True, color=DARK)
+    t(s, 7.52, y + 0.46, 5.05, 0.72, d_, 10.8, color=MUTED)
+card(s, M, 6.05, 12.33, 0.72, TINT)
+t(s, M + 0.20, 6.13, 11.95, 0.55,
   'AI 使用声明：AI 用于辅助文档结构/一致性检查、图表重绘建议与代码/测试复核提示；AI 输出仅作候选，均经组员人工核对、评审，以仓库提交与测试/部署证据为准。具体工具、用途与范围见备份页（按组内实际使用补全）。',
-  10.5, color=PINK)
+  10.2, color=MUTED)
+page_num(s, 11)
 set_notes(s, '约 50 秒：左侧四点收束；右侧坦诚说明权限重叠和并发验证的教训，并主动交代现有边界；最后指 AI 使用声明，所有材料仓库可查，欢迎提问。')
 
+# ------------------------------------------------------------------ 第 12 页 --
+s = prs.slides.add_slide(layouts[15])
+t(s, M, 1.40, 12.33, 1.05, '谢谢大家', 42, bold=True, color=WHITE, align=PP_ALIGN.CENTER)
+t(s, M, 2.62, 12.33, 0.45, '欢迎提问 · 校园洗衣房运营与排队系统', 18, color=WHITE,
+  align=PP_ALIGN.CENTER)
+t(s, M, 5.18, 12.33, 0.36,
+  '演示环境：https://116.63.14.96/  ·  代码仓库：github.com/zaca7/campus-laundry',
+  12.5, color=RED, align=PP_ALIGN.CENTER)
+t(s, M, 5.64, 12.33, 0.34, '2026 年 12 月 · 终期答辩', 12.5, color=MUTED,
+  align=PP_ALIGN.CENTER)
+set_notes(s, '结束页：感谢评委，进入 4 分钟答辩；需要时翻到下一页备份页展示 AI 使用清单与证据索引。')
+
 # ------------------------------------------------------------------ 备份页 --
-s = prs.slides.add_slide(layouts[7])
+s = prs.slides.add_slide(layouts[10])
 page_title(s, '备份：AI 使用清单与答辩证据索引')
 t(s, M, 1.10, 6.0, 0.32, 'AI 使用清单（按组内实际使用补全工具与范围）', 14, bold=True, color=RED)
 ai_rows = [[('环节', True, WHITE, RED), ('用途与范围', True, WHITE, RED), ('人工核验方式', True, WHITE, RED)]]
@@ -727,8 +735,8 @@ t(s, 7.30, 1.68, 5.30, 4.55,
   '部署：docs/部署手册.md · release/ecs/record-2026-12-25.md\n'
   '演示：https://116.63.14.96/（f09b41e）· 账号口令见服务器 demo.env',
   11.8, color=DARK, anchor=MSO_ANCHOR.TOP)
-source_line(s, '备份页不计入 11 分钟正文；答辩时可跳转本页展示 AI 清单与证据索引。')
-t(s, W - 1.2, H - 0.42, 0.8, 0.3, '备份页', 11, color=MUTED, align=PP_ALIGN.RIGHT)
+source_line(s, '备份页不计入正文时间；答辩时可跳转本页展示 AI 清单与证据索引。')
+t(s, W - 1.2, 7.02, 0.8, 0.28, '备份页', 10.5, color=MUTED, align=PP_ALIGN.RIGHT)
 set_notes(s, '备份页：不主动讲；答辩被问 AI 使用或证据位置时跳转。具体 AI 工具/用途按四位组员实际使用补全。')
 
 # ------------------------------------------------------------------ 收尾 --
