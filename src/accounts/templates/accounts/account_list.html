@@ -11,7 +11,11 @@
 
 {% block content %}
   <div class="workspace">
-    <a href="{% url 'accounts:logistics' %}">返回后勤工作台</a>
+    <p class="workspace-navigation">
+      <a href="{% url 'accounts:logistics' %}">返回后勤工作台</a>
+      · <a href="{% url 'accounts:password_change' %}">修改密码</a>
+      · <a href="{% url 'accounts:login_locks' %}">登录锁定</a>
+    </p>
     <h1 id="account-list-title">账号管理</h1>
     <p class="account-intro">
       创建楼栋管理员或学生账号，或通过 CSV 批量导入。楼栋管理员创建后，可到
@@ -21,6 +25,18 @@
     {% for message in messages %}
       <p class="account-notice" role="status">{{ message }}</p>
     {% endfor %}
+
+    <section class="account-panel" aria-labelledby="logistics-tools-title">
+      <h2 id="logistics-tools-title">园区与设备管理</h2>
+      <p class="workspace-navigation">
+        <a href="{% url 'inventory:device_create' %}">新增设备</a>
+        · <a href="{% url 'inventory:device_defaults' %}">默认参数</a>
+        · <a href="{% url 'inventory:manager_assignments' %}">楼栋授权</a>
+        · <a href="{% url 'inventory:site_ledger' %}">场地台账</a>
+        · <a href="{% url 'inventory:site_ledger_history' %}">台账历史</a>
+        · <a href="{% url 'inventory:room_hours_list' %}">设置洗衣房营业时段</a>
+      </p>
+    </section>
 
     <div class="account-panel">
       <h2>新建账号</h2>

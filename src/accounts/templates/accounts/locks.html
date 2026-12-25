@@ -2,7 +2,7 @@
 {% block title %}登录锁定{% endblock %}
 {% block content %}
   <div class="workspace">
-    <a href="{% url 'accounts:logistics' %}">返回后勤工作台</a>
+    <a href="{% url 'accounts:account_list' %}">返回账号管理</a>
     <h1>登录锁定</h1>
     <h2>当前锁定</h2>
     {% for event in locks %}

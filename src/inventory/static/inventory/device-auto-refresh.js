@@ -1,5 +1,5 @@
-// 设备列表页每 10 秒同源查询当前页，只替换状态区块（排队面板与设备卡片），不提交任何变更。
-const refreshIntervalMs = 10000;
+// 设备列表页每 5 秒同源查询当前页，只替换状态区块（排队面板与设备卡片），不提交任何变更。
+const refreshIntervalMs = 5000;
 const statusLabel = document.querySelector("[data-auto-refresh-status]");
 const notificationSource = document.querySelector("[data-notification-source]");
 const notificationPopup = document.querySelector("[data-notification-popup]");
@@ -124,7 +124,7 @@ async function refreshStatus() {
 }
 
 if (document.querySelector("[data-auto-refresh]")) {
-  setStatus("状态每 10 秒自动更新");
+  setStatus("状态每 5 秒自动更新");
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       stopPolling();

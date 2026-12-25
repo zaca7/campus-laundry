@@ -126,7 +126,7 @@ class Device(models.Model):
         default=600, validators=[MinValueValidator(300), MaxValueValidator(1200)]
     )
     expected_usage_seconds = models.PositiveIntegerField(
-        default=1800, validators=[MinValueValidator(900), MaxValueValidator(7200)]
+        default=1800, validators=[MinValueValidator(1), MaxValueValidator(7200)]
     )
     maintenance_seconds = models.PositiveIntegerField(
         default=21600, validators=[MinValueValidator(7200), MaxValueValidator(43200)]
@@ -148,7 +148,7 @@ class Device(models.Model):
             models.CheckConstraint(
                 condition=Q(
                     confirm_seconds__range=(300, 1200),
-                    expected_usage_seconds__range=(900, 7200),
+                    expected_usage_seconds__range=(1, 7200),
                     maintenance_seconds__range=(7200, 43200),
                     queue_limit__range=(5, 30),
                 ),
@@ -219,7 +219,7 @@ class DeviceDefaults(models.Model):
         default=600, validators=[MinValueValidator(300), MaxValueValidator(1200)]
     )
     expected_usage_seconds = models.PositiveIntegerField(
-        default=1800, validators=[MinValueValidator(900), MaxValueValidator(7200)]
+        default=1800, validators=[MinValueValidator(1), MaxValueValidator(7200)]
     )
     maintenance_seconds = models.PositiveIntegerField(
         default=21600, validators=[MinValueValidator(7200), MaxValueValidator(43200)]
@@ -235,7 +235,7 @@ class DeviceDefaults(models.Model):
             models.CheckConstraint(
                 condition=Q(
                     confirm_seconds__range=(300, 1200),
-                    expected_usage_seconds__range=(900, 7200),
+                    expected_usage_seconds__range=(1, 7200),
                     maintenance_seconds__range=(7200, 43200),
                     queue_limit__range=(5, 30),
                 ),

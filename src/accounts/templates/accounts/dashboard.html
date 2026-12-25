@@ -17,10 +17,10 @@
     {% endfor %}
     <nav class="workspace-navigation" aria-label="工作台">
       <a href="{% url 'inventory:device_list' %}">查看洗衣设备</a>
-      · <a href="{% url 'accounts:password_change' %}">修改密码</a>
       {% if role == "logistics" %}
-        · <a href="{% url 'accounts:login_locks' %}">登录锁定</a>
         · <a href="{% url 'accounts:account_list' %}">账号管理</a>
+      {% else %}
+        · <a href="{% url 'accounts:password_change' %}">账号管理</a>
       {% endif %}
       {% if role == "student" %}
         · <a href="{% url 'queues:notifications' %}">站内通知{% if unread_notifications %}（{{ unread_notifications }} 条未读）{% endif %}</a>
