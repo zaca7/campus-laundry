@@ -349,7 +349,10 @@ def queue_timing(request, device_id):
 @login_required
 @require_safe
 def room_hours_list(request):
-    rooms = managed_rooms(request.user, get_role(request.user))
+    role = get_role(request.user)
+    if role != Role.LOGISTICS:
+        raise PermissionDenied
+    rooms = managed_rooms(request.user, role)
     return render(request, "inventory/room_hours_list.html", {"rooms": rooms})
 
 
@@ -378,13 +381,16 @@ def device_defaults(request):
 @login_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def room_hours(request, room_id):
+    role = get_role(request.user)
+    if role != Role.LOGISTICS:
+        raise PermissionDenied
     if request.method == "POST":
         room, form = update_room_hours(request.user, room_id, request.POST)
         if form.is_valid():
             messages.success(request, "已保存营业时段。")
             return redirect("inventory:room_hours", room_id=room.pk)
     else:
-        room = managed_room(request.user, get_role(request.user), room_id)
+        room = managed_room(request.user, role, room_id)
         form = RoomHoursForm(room=room)
     latest_change = room.hours_changes.select_related("actor").order_by("-changed_at", "-pk").first()
     return render(request, "inventory/room_hours.html", {

@@ -174,8 +174,7 @@ class SecurityBaselineTests(TestCase):
             ("accounts:password_change", []),
             ("inventory:device_list", []), ("inventory:device_audit", [self.device_a.pk]),
             ("inventory:device_audit", [self.device_a.pk], {"log": "queue"}),
-            ("inventory:device_queue", [self.device_a.pk]), ("inventory:room_hours_list", []),
-            ("inventory:room_hours", [self.room_a.pk]), ("inventory:site_ledger_history", []),
+            ("inventory:device_queue", [self.device_a.pk]), ("inventory:site_ledger_history", []),
         ]
         ledger_forms = [("inventory:site_entry_new", [kind]) for kind in ("campus", "building", "room")]
         ledger_forms += [
@@ -192,6 +191,7 @@ class SecurityBaselineTests(TestCase):
                     ("accounts:account_list", []),
                     ("inventory:device_create", []), ("inventory:device_defaults", []),
                     ("inventory:manager_assignments", []), ("inventory:site_ledger", []),
+                    ("inventory:room_hours_list", []), ("inventory:room_hours", [self.room_a.pk]),
                 ]
             ] + [(name, args, {}, 200) for name, args in ledger_forms],
             self.manager_a: [
@@ -296,11 +296,7 @@ class SecurityBaselineTests(TestCase):
         self.client.force_login(self.manager_b)
         for name, args in staff_pages:
             with self.subTest(role="manager of building B", route=name):
-                response = self.client.get(reverse(name, args=args))
-                if name == "inventory:room_hours_list":
-                    self.assertNotContains(response, "甲一洗衣房")
-                else:
-                    self.assertEqual(response.status_code, 403)
+                self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403)
         # 不存在的目标与未授权的目标响应一致，不能据此探测设备是否存在。
         for name in ("inventory:device_audit", "inventory:device_queue", "inventory:queue_timing", "inventory:room_hours"):
             with self.subTest(route=name, target="nonexistent"):

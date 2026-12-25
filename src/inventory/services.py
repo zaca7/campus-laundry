@@ -135,32 +135,25 @@ def update_queue_timing(user, device_id, data):
 
 
 def managed_rooms(user, role):
-    if role not in (Role.LOGISTICS, Role.BUILDING_MANAGER):
+    if role != Role.LOGISTICS:
         raise PermissionDenied
-
-    rooms = LaundryRoom.objects.select_related("building__campus").order_by(
+    return LaundryRoom.objects.select_related("building__campus").order_by(
         "building__campus__code", "building__code", "code"
     )
-    if role == Role.BUILDING_MANAGER:
-        rooms = rooms.filter(building__manager_assignments__user=user)
-    return rooms
 
 
 def managed_room(user, role, room_id, *, lock=False):
     rooms = managed_rooms(user, role)
     if lock:
         rooms = rooms.select_for_update(of=("self",))
-    if role == Role.LOGISTICS:
-        return get_object_or_404(rooms, pk=room_id)
-    room = rooms.filter(pk=room_id).first()
-    if room is None:
-        raise PermissionDenied
-    return room
+    return get_object_or_404(rooms, pk=room_id)
 
 
 @transaction.atomic
 def update_room_hours(user, room_id, data):
     role = get_role(user)
+    if role != Role.LOGISTICS:
+        raise PermissionDenied
     room = managed_room(user, role, room_id, lock=True)
     form = RoomHoursForm(data, room=room)
     if not form.is_valid():
@@ -172,10 +165,6 @@ def update_room_hours(user, room_id, data):
 
     # 时段写入须等本房的设备行锁到齐。排队服务加锁设备后读取所属洗衣房。
     devices = list(room.devices.select_for_update().order_by("pk"))
-    if role == Role.BUILDING_MANAGER and not BuildingManagerAssignment.objects.select_for_update().filter(
-        building_id=room.building_id, user=user,
-    ).exists():
-        raise PermissionDenied
 
     now = timezone.now()
     local_now = timezone.localtime(now)

@@ -59,7 +59,7 @@ class RoomOperatingHoursTests(TestCase):
         self.assertIsNone(join_queue(student, device.pk))
         return QueueEntry.objects.get(active_student_id=student.pk)
 
-    def test_hours_configuration_scopes_rooms_and_requires_csrf(self):
+    def test_hours_configuration_is_logistics_only_and_requires_csrf(self):
         rooms_url = reverse("inventory:room_hours_list")
         own_url = reverse("inventory:room_hours", args=[self.room.pk])
         other_url = reverse("inventory:room_hours", args=[self.other_room.pk])
@@ -68,34 +68,41 @@ class RoomOperatingHoursTests(TestCase):
         self.assertEqual(self.client.post(own_url, OVERNIGHT_HOURS).status_code, 403)
 
         self.client.force_login(self.manager)
+        self.assertNotContains(self.client.get(reverse("inventory:device_list")), rooms_url)
+        self.assertEqual(self.client.get(rooms_url).status_code, 403)
+        self.assertEqual(self.client.get(own_url).status_code, 403)
+        self.assertEqual(self.client.get(other_url).status_code, 403)
+        self.assertEqual(self.client.post(own_url, OVERNIGHT_HOURS).status_code, 403)
+        self.assertEqual(self.client.post(other_url, OVERNIGHT_HOURS).status_code, 403)
+        self.room.refresh_from_db()
+        self.other_room.refresh_from_db()
+        self.assertEqual((self.room.opens_at, self.room.closes_at), (None, None))
+        self.assertEqual((self.other_room.opens_at, self.other_room.closes_at), (time(6), time(23)))
+        self.assertFalse(RoomHoursChange.objects.exists())
+
+        self.client.force_login(self.logistics)
         self.assertContains(self.client.get(reverse("inventory:device_list")), rooms_url)
         rooms = self.client.get(rooms_url)
         self.assertContains(rooms, self.room.name)
         self.assertContains(rooms, self.empty_room.name)
         self.assertContains(rooms, "06:00–23:00")
-        self.assertNotContains(rooms, self.other_room.name)
-        self.assertEqual(self.client.get(other_url).status_code, 403)
-        self.assertEqual(self.client.post(other_url, OVERNIGHT_HOURS).status_code, 403)
-        self.other_room.refresh_from_db()
-        self.assertEqual((self.other_room.opens_at, self.other_room.closes_at), (time(6), time(23)))
-        self.assertFalse(RoomHoursChange.objects.exists())
+        self.assertContains(rooms, self.other_room.name)
+        self.assertEqual(self.client.get(own_url).status_code, 200)
 
-        manager_client = Client(enforce_csrf_checks=True)
-        manager_client.force_login(self.manager)
-        self.assertEqual(manager_client.get(own_url).status_code, 200)
-        self.assertEqual(manager_client.post(own_url, OVERNIGHT_HOURS).status_code, 403)
-        payload = {**OVERNIGHT_HOURS, "csrfmiddlewaretoken": manager_client.cookies["csrftoken"].value}
+        logistics_client = Client(enforce_csrf_checks=True)
+        logistics_client.force_login(self.logistics)
+        self.assertEqual(logistics_client.get(own_url).status_code, 200)
+        self.assertEqual(logistics_client.post(own_url, OVERNIGHT_HOURS).status_code, 403)
+        payload = {**OVERNIGHT_HOURS, "csrfmiddlewaretoken": logistics_client.cookies["csrftoken"].value}
         with at(START):
-            self.assertContains(manager_client.post(own_url, payload, follow=True), "已保存营业时段")
-            self.assertEqual(manager_client.post(own_url, payload).status_code, 302)
+            self.assertContains(logistics_client.post(own_url, payload, follow=True), "已保存营业时段")
+            self.assertEqual(logistics_client.post(own_url, payload).status_code, 302)
         change = RoomHoursChange.objects.get(room=self.room)
-        self.assertEqual((change.actor, change.changed_at), (self.manager, START))
+        self.assertEqual((change.actor, change.changed_at), (self.logistics, START))
         self.assertEqual((change.previous_opens_at, change.previous_closes_at), (None, None))
         self.assertEqual((change.opens_at, change.closes_at), (time(22), time(6)))
-        self.assertContains(manager_client.get(rooms_url), "22:00–06:00（次日关门）")
+        self.assertContains(logistics_client.get(rooms_url), "22:00–06:00（次日关门）")
 
-        self.client.force_login(self.logistics)
-        self.assertContains(self.client.get(rooms_url), self.other_room.name)
         self.assertContains(self.client.post(other_url, {"all_day": "on"}, follow=True), "已保存营业时段")
         self.other_room.refresh_from_db()
         self.assertEqual((self.other_room.opens_at, self.other_room.closes_at), (None, None))
@@ -263,9 +270,8 @@ class RoomOperatingHoursTests(TestCase):
 class RoomHoursConcurrencyTests(TransactionTestCase):
     def test_join_and_hours_update_do_not_leave_queue_open_for_closed_room(self):
         device, _ = equipment()
-        manager = account("manager", Role.BUILDING_MANAGER)
+        logistics = account("logistics", Role.LOGISTICS)
         student = account("student")
-        BuildingManagerAssignment.objects.create(user=manager, building=device.room.building)
         barrier = Barrier(2, timeout=10)
 
         def concurrently(operation):
@@ -277,7 +283,7 @@ class RoomHoursConcurrencyTests(TransactionTestCase):
 
         def change():
             _, form = update_room_hours(
-                manager, device.room_id, {"opens_at": "06:00", "closes_at": "08:00"}
+                logistics, device.room_id, {"opens_at": "06:00", "closes_at": "08:00"}
             )
             return form.is_valid()
 
