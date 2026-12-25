@@ -1,0 +1,39 @@
+@startuml
+title 设备现场状态与上线开关 · inventory 0001–0010
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam stateBackgroundColor #F4F8F7
+skinparam stateBorderColor #50726E
+hide empty description
+
+[*] --> UNKNOWN : 登记（默认离线）
+state "状态不明 UNKNOWN" as UNKNOWN
+state "空闲 IDLE" as IDLE
+state "使用中 IN_USE" as IN_USE
+state "检修中 MAINTENANCE" as MAINTENANCE
+state "洗完待取 AWAITING_PICKUP" as AWAITING_PICKUP
+
+UNKNOWN --> IDLE : verify（本楼管理员）
+IDLE --> IN_USE : confirm-use（学生确认）
+IN_USE --> IDLE : finish-use（使用到期/自动）
+IDLE --> MAINTENANCE : report-fault
+IN_USE --> MAINTENANCE : report-fault（终止使用）
+UNKNOWN --> MAINTENANCE : report-fault
+MAINTENANCE --> IDLE : restore（核实并恢复）
+AWAITING_PICKUP --> IDLE : finish-use（兼容旧数据）
+
+note bottom of MAINTENANCE
+  报修同时挂起排队：等待/到号 → HELD；
+  使用中 → FAULT_TERMINATED。
+  restore 触发保位恢复与后续叫号。
+end note
+note right of UNKNOWN
+  上线标志 is_online 独立保存：
+  后勤/本楼管理员 take-offline 挂起叫号并保留现场状态；
+  bring-online 统一置为在线 UNKNOWN。
+end note
+note bottom of AWAITING_PICKUP
+  旧版历史状态，仅用于审计显示；
+  新流程不再进入。
+end note
+@enduml

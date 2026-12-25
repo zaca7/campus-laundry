@@ -1,5 +1,5 @@
 @startuml
-title 排队资格、操作与通知 · queues 0001–0004
+title 排队资格、操作与通知 · queues 0001–0005
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam classAttributeIconSize 0

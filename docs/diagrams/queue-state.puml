@@ -1,0 +1,43 @@
+@startuml
+title 排队记录状态转换 · queues 0001–0005
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam stateBackgroundColor #F4F8F7
+skinparam stateBorderColor #50726E
+hide empty description
+
+[*] --> WAITING : join（入队）
+state "等待 WAITING" as WAITING
+state "已叫号 CALLED" as CALLED
+state "使用中 IN_USE" as IN_USE
+state "检修保位 HELD" as HELD
+state "已取消 CANCELLED" as CANCELLED
+state "已完成 COMPLETED" as COMPLETED
+state "过号结束 EXPIRED" as EXPIRED
+state "故障终止 FAULT_TERMINATED" as FAULT_TERMINATED
+
+WAITING --> CALLED : call（设备可分配）
+CALLED --> IN_USE : confirm（截止前）
+CALLED --> WAITING : no-show（另有候排，移尾）\npause-call（设备下线）
+CALLED --> EXPIRED : no-show（仅剩本人）
+WAITING --> HELD : hold（报修保位）
+CALLED --> HELD : hold（报修保位）
+HELD --> WAITING : resume（按原序/剩余窗口）
+HELD --> CANCELLED : hold-expired
+WAITING --> CANCELLED : cancel / room-closed
+CALLED --> CANCELLED : room-closed
+IN_USE --> COMPLETED : finish-use（使用到期）
+IN_USE --> FAULT_TERMINATED : fault-terminate（报修）
+WAITING --> WAITING : transfer（同状态换设备）
+
+CANCELLED --> [*]
+COMPLETED --> [*]
+EXPIRED --> [*]
+FAULT_TERMINATED --> [*]
+
+note bottom
+  HELD 展示计入设备卡片「排队人数」与排队页「排队与保位」，
+  容量与候排只计 WAITING + CALLED；
+  到号、使用中、检修保位不可调队。
+end note
+@enduml

@@ -10,9 +10,13 @@
 
 ![组件与依赖](diagrams/components.svg)
 
+**图 1　组件与依赖图**　本图规定 Django 工程中 accounts、inventory、queues 与 ORM 的依赖边界：业务组件经由 ORM 访问数据库，不绕过 ORM 直连；queues 依赖 inventory 的设备与时段数据，accounts 提供角色判定与会话安全。图源：[components.puml](diagrams/components.puml)。
+
 ![部署拓扑](diagrams/deployment.svg)
 
-本地使用 SQLite。华为云测试环境在同一台 ECS 上运行 Nginx、Gunicorn、Django 5.2 和 MySQL 8.0。Nginx 终止 HTTPS，MySQL 仅监听本机回环地址。[部署手册](部署手册.md) · [组件图源](diagrams/components.puml) · [部署图源](diagrams/deployment.puml)
+**图 2　部署拓扑图**　本图规定生产部署的通信协议与信任边界：公网仅开放 SSH（仅密钥）与 HTTPS 443；Nginx 终止 TLS 并覆写 Host、X-Forwarded-For 与 X-Forwarded-Proto；Gunicorn 以 `campus-laundry` 用户经 Unix socket 运行；MySQL 仅监听本机回环；环境文件与证书位于 `/etc/campus-laundry` 且仅 root 可读。图源：[deployment.puml](diagrams/deployment.puml)。
+
+**技术栈**　Python 3.12、Django 5.2（Django 模板与原生 JavaScript）、MySQL 8.0（本地功能检查可用 SQLite）、Nginx、Gunicorn、systemd。本地使用 SQLite。华为云测试环境在同一台 ECS 上运行 Nginx、Gunicorn、Django 5.2 和 MySQL 8.0。Nginx 终止 HTTPS，MySQL 仅监听本机回环地址。[部署手册](部署手册.md)。
 
 设备列表页加载 `inventory/device-auto-refresh.js`：每 5 秒同源 GET 当前页并只替换「我的排队」与设备卡片两块（标签页隐藏时暂停，切回立即刷新；会话失效则停止并走原跳转；页面不显示轮询状态小字）。轮询只读，不产生业务写入；写操作仍须按钮 POST + CSRF。学生页另在响应中带未读计数与最新未读通知内容（隐藏数据节点），轮询发现未读增加或出现更新的未读通知时，在右下角弹出「新的站内通知」卡片（显示最新消息与未读条数，可关闭或跳转通知中心）；同一通知只弹一次。
 
@@ -31,13 +35,27 @@
 
 ## 3　数据设计
 
-园区 → 楼栋 → 洗衣房 → 设备逐级归属。楼栋绑定限定管理员的操作范围，设备动作与运营时段修改分别写入 DeviceOperation 和 RoomHoursChange，全局默认排队参数修改写入 DeviceDefaultsChange。[台账类图](diagrams/inventory-models.svg) · [设备与排队字段字典](设备模型数据字典.md)
+园区 → 楼栋 → 洗衣房 → 设备逐级归属。楼栋绑定限定管理员的操作范围，设备动作与运营时段修改分别写入 DeviceOperation 和 RoomHoursChange，全局默认排队参数修改写入 DeviceDefaultsChange。
+
+![设备台账与操作记录类图](diagrams/inventory-models.svg)
+
+**图 3　设备台账与操作记录类图**　本图规定 inventory 的 11 个模型、外键关系、组合唯一键与审计快照字段，类属性可映射到 `src/inventory/models.py`；旧/新楼栋索引用于台账按楼栋隔离可见。[类图源](diagrams/inventory-models.puml) · [设备与排队字段字典](设备模型数据字典.md)
 
 ![排队记录、操作、通知与已读回执](diagrams/queue-model.svg)
 
-QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格。叫号以 `call_id` 区分轮次，以 `confirm_by` 判断到期。QueueOperation 记录状态转换，每次操作最多生成一条通知，每条通知最多一条已读回执。调队操作另存原设备与目标设备，记录本身的创建时间不变。[排队类图源](diagrams/queue-model.puml) · [模型](../src/queues/models.py)
+**图 4　排队记录、操作、通知与已读回执类图**　本图规定 queues 的对象关系与唯一约束基础：QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格，叫号以 `call_id` 区分轮次、以 `confirm_by` 判断到期；QueueOperation 记录状态转换，每次操作最多生成一条通知，每条通知最多一条已读回执；调队操作另存原设备与目标设备，记录本身的创建时间不变。[排队类图源](diagrams/queue-model.puml) · [模型](../src/queues/models.py)
+
+### 3.1　敏感字段保护策略
 
 口令由 Django 存储为带盐哈希，应用密钥取自环境，页面只向本人展示排队和通知详情。Django User/Group 绑定唯一业务角色；`AccountChange` 记录后勤新建楼栋管理员/学生账号的操作者、目标、动作、角色与时刻，不保存口令或哈希（[迁移 0004](../src/accounts/migrations/0004_accountchange.py)、[0005](../src/accounts/migrations/0005_alter_accountchange_action.py)）。设备审计仅留业务所需人员标识、目标、时刻和前后状态。
+
+| 数据或凭据 | 保护策略 |
+|---|---|
+| 登录口令 | 带盐 PBKDF2 哈希；页面不回显口令或哈希；`AccountChange` 不保存口令；演示口令只存服务器 `demo.env`（0600，不进仓库与日志） |
+| 会话与请求 | 登录轮换会话键、绝对 2 小时到期；写操作 POST + CSRF；已登录业务响应 `Cache-Control: no-store` |
+| 排队与通知 | 学生只能读取/取消/确认本人记录与通知；管理视图按角色和楼栋过滤；跨楼调队审计隐藏未授权端设备名 |
+| 审计快照 | `DeviceOperation`、`QueueOperation`、`RoomHoursChange`、`DeviceDefaultsChange`、`ManagerAssignmentChange`、`SiteLedgerChange`、`AccountChange` 仅记录业务标识、动作、时刻与前后值/快照，不记录口令或会话令牌 |
+| 部署凭据 | `DJANGO_SECRET_KEY`、数据库口令存 `/etc/campus-laundry/django.env`（0600 root）或环境变量；MySQL 应用账号仅业务库 DML；迁移 DDL 临时授予并收回 |
 
 ## 4　模块与接口
 
@@ -60,6 +78,8 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ![登录锁定、后勤解锁、改密、账号管理与会话到期](diagrams/login-sequence.svg)
 
+**图 5　登录、解锁、改密、账号管理与会话时序图**　本图规定请求校验与会话中间件、账号视图/表单、认证服务与数据库之间的安全顺序：先校验 CSRF、锁定状态与凭据，再轮换会话键；改密复核旧密码并失效其他会话；账号管理仅后勤可创建或导入；每次请求按绝对 2 小时检查登录起点并附加 no-store。图源：[login-sequence.puml](diagrams/login-sequence.puml)。
+
 - **按账号锁定**　[登录表单](../src/accounts/forms.py)在认证前查[有效锁定](../src/accounts/login_security.py)。连续第 5 次失败标记 `triggers_lock`。锁定有效期内（最长 600 秒）拦截尝试并标记 `locked_out`，不校验凭据、不延时。登录成功或解锁后重新计数。组长已在 #58 接受同一账号可能反复被锁的风险。#62 按来源 IP 限速，实测见[部署态安全复核记录](#部署态安全复核记录)。
 - **后勤解锁**　仅后勤可从账号管理页顶部「登录锁定」进入 `accounts:login_locks` 查看当前锁定和近 24 小时触发事件，页面返回账号管理。`accounts:unlock` 要求 POST 和 CSRF，只更新指定且仍有效的 [LoginAttempt](../src/accounts/models.py)，在该账号事件上写入 `unlocked_by`、`unlocked_at`。重复提交不影响下一次锁定。[视图](../src/accounts/views.py) · [迁移 0003](../src/accounts/migrations/0003_login_lock_events.py)
 - **绝对时限**　[会话中间件](../src/accounts/sessions.py)按登录信号写入的 `logged_in_at` 计时，访问不续期。起点缺失或已满 7200 秒时先注销，再由视图鉴权。到期或退出不改变排队资格和期限。请求进入时身份有效且命中 accounts、inventory、queues 路由的响应均加 `Cache-Control: no-store`。
@@ -68,7 +88,7 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ![到号确认的目标时序](diagrams/confirm-sequence.svg)
 
-确认时同一事务锁定设备及当次资格，复核对象归属、当前状态和服务器截止时刻，提交后反馈结果。重复确认最多一次生效，提交失败时回滚。[登录图源](diagrams/login-sequence.puml) · [确认图源](diagrams/confirm-sequence.puml)
+**图 6　到号确认时序图**　本图规定确认事务的锁与复核顺序：在单次数据库事务内锁定设备与当次资格，复核本人、当前状态和服务器截止时刻后写入使用权、设备状态与审计；过期、重试或资格无效时保留原结果，提交失败回滚。图源：[confirm-sequence.puml](diagrams/confirm-sequence.puml)。
 
 ### 场地台账审计（已实现，#53）
 
@@ -110,4 +130,10 @@ QueueEntry 的两个唯一键分别约束学生有效名额和设备使用资格
 
 ## 6　错误处理与日志
 
-未登录进入业务页跳转登录；管理越权及非后勤访问账号管理返回 403，本人范围内找不到待取消记录返回 404。设备筛选格式错误返回 400，不存在或未授权的楼栋/洗衣房 UUID 返回 403，且均不返回设备数据。队满、停运、重复入队、调队目标不合条件或当前状态不支持操作时，页面重定向并提示原因。入队被拒时不新增排队记录，已完成的停运清队和过号处理仍生效。账号批量导入任一行校验失败时返回行号错误并整批不写入，不创建任何账号或审计。服务端异常对用户显示通用提示；生产环境须关闭 DEBUG，登录失败及业务异常日志须脱敏。部署检查结果见[发布记录](../release/ecs/record-2026-12-25.md)与[12-24 记录](../release/ecs/record-2026-12-24.md)。
+### 6.1　错误处理
+
+未登录进入业务页跳转登录；管理越权及非后勤访问账号管理返回 403，本人范围内找不到待取消记录返回 404。设备筛选格式错误返回 400，不存在或未授权的楼栋/洗衣房 UUID 返回 403，且均不返回设备数据。队满、停运、重复入队、调队目标不合条件或当前状态不支持操作时，页面重定向并提示原因。入队被拒时不新增排队记录，已完成的停运清队和过号处理仍生效。账号批量导入任一行校验失败时返回行号错误并整批不写入，不创建任何账号或审计。服务端异常对用户显示通用提示；生产环境关闭 DEBUG，不向页面返回堆栈或 SQL 细节。
+
+### 6.2　日志设计
+
+业务审计由 `DeviceOperation`、`QueueOperation`、`RoomHoursChange`、`DeviceDefaultsChange`、`ManagerAssignmentChange`、`SiteLedgerChange`、`AccountChange` 等表与业务变更同事务持久化，记录操作者、对象/设备、动作、时刻及前后状态或快照；`LoginAttempt` 记录登录成功/失败与锁定事件，均不保存明文口令或会话令牌。应用日志经 systemd journal 收集，Nginx 访问/错误日志记录入口请求；发布与冒烟检查以 journal 无 500/Traceback 为通过条件。部署检查结果见[发布记录](../release/ecs/record-2026-12-25.md)与[12-24 记录](../release/ecs/record-2026-12-24.md)。

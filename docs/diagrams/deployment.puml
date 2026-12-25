@@ -1,5 +1,5 @@
 @startuml
-title 部署拓扑 · 华为云 ECS 单机（main@c8d64b9 起，安全加固批后口径）
+title 部署拓扑 · 华为云 ECS 单机（main@f09b41e 定稿口径）
 hide circle
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
