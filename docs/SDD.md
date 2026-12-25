@@ -31,7 +31,7 @@
 | 管理入口（#57） | [Django 移除管理路由](../src/config/urls.py)，代理拦截 `/admin/` | `49c8121` 线上 `/admin/`、`/admin/login/` 均为 404。`28d4f62` 发布当晚，Nginx 为拦截页补齐 CSP、X-Frame-Options 和 HSTS |
 | 默认错误页（#69、S-15） | [最外层中间件](../src/config/middleware.py)为未匹配路由的 HTML 400、404 补业务 CSP 和 `X-Frame-Options: DENY`，保留已有头 | `49c8121` 线上抽验默认 404。非法 Host 的 400 与默认 404 另有[应用层断言](../test/test_content_security_policy.py) |
 
-[#35 被动复扫](../test/ZAP阶段报告.md)在 `28d4f62` 的覆盖范围内记录高危 0、中危 0。静态资源响应头当晚已补齐。CSRF Cookie 缺少 HttpOnly 的低危告警按[部署手册 §8](部署手册.md)记录为已接受。
+[#35 被动复扫](../test/ZAP阶段报告.md)在 `28d4f62` 的覆盖范围内记录高危 0、中危 0。静态资源响应头当晚已补齐。CSRF Cookie 缺少 HttpOnly 的低危告警按[部署手册 §4.5](部署手册.md)记录为已接受。
 
 ## 3　数据设计
 
@@ -124,7 +124,7 @@
 | RBAC 与对象级权限 | 角色（后勤/楼栋管理员/学生）由服务端判定；楼栋管理员按绑定楼栋过滤，调队仅楼栋管理员可执行且须两端授权，后勤无调队写权限；营业时段查看与修改仅后勤可用（管理员无入口且 403）；学生仅本人记录；台账建改仅后勤，台账历史按楼栋隔离可见且逐侧脱敏（#53）；账号管理页仅后勤可用，只能新建或 CSV 批量导入楼栋管理员/学生账号，批量导入同样仅限后勤且全量校验失败不写入（F-36） | S-02/S-03/S-13、S-17、F-35、F-36 |
 | 输入输出处理 | 查询全走 ORM 绑定；模板自动转义 + 严格 CSP 中间件（最外层，含 400/404 兜底）；台账审计以 JSON 快照存储而非拼接 | S-05/S-06/S-12、[CSP 回归](../test/test_content_security_policy.py) |
 | CSRF 策略 | 全部状态变更要求 POST + CSRF；安全基线自动发现未登记路由 | S-07/S-10 |
-| 配置管理 | `DJANGO_SECRET_KEY`、数据库口令、`ALLOWED_HOSTS` 全走环境（`settings_ecs` 强制 DEBUG=0 且 Hosts 非空非通配）；数据库账号最小 DML、迁移 DDL 临时授/收；部署态基线见[部署手册](部署手册.md)第 8 节 | `check --deploy` 0 告警、12-17/12-21/12-24 基线复核 |
+| 配置管理 | `DJANGO_SECRET_KEY`、数据库口令、`ALLOWED_HOSTS` 全走环境（`settings_ecs` 强制 DEBUG=0 且 Hosts 非空非通配）；数据库账号最小 DML、迁移 DDL 临时授/收；部署态基线见[部署手册](部署手册.md) §4.5 | `check --deploy` 0 告警、12-17/12-21/12-24 基线复核 |
 
 每条风险的 DFD 元素、具体文件或配置、测试编号及完成状态见[威胁工作表](threat/threats.csv)。
 

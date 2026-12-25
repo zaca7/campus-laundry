@@ -8,48 +8,66 @@ skinparam nodeBorderColor #50726E
 skinparam databaseBackgroundColor #F7F4EC
 skinparam databaseBorderColor #726A50
 skinparam artifactBackgroundColor #FFFFFF
+skinparam rectangleBorderColor #8A8A8A
 
-actor "学生 / 后勤 /\n楼栋管理员" as Users
-actor "运维 A / D\nSSH 仅公钥" as Ops
-
-node "用户终端" {
-  artifact "浏览器" as Browser
+rectangle "公网 / 用户侧（不可信边界）" as PublicSide {
+  actor "学生 / 后勤 /\n楼栋管理员" as Users
+  node "用户终端" {
+    artifact "浏览器" as Browser
+  }
 }
 
-node "华为云 ECS ecs-0728\n116.63.14.96 · Ubuntu 24.04\n公网仅 22 / 443" as ECS {
-  node "Nginx 1.24\nTLS 1.2/1.3 终止" as Nginx {
-    artifact "server_tokens off\n登录 limit_req 10r/m burst 5\nXFF 覆写 remote_addr\n/admin/ 返回 404" as NgPolicy
+node "运维主机（A / D）\n仅用于发布、回滚与巡检" as OpsHost {
+  artifact "SSH 私钥（按人维护）\n发布 / 回滚脚本" as OpsTools
+}
+
+rectangle "华为云 ECS ecs-0728 · 116.63.14.96 · Ubuntu 24.04\n受信任主机边界：公网仅开放 22（仅公钥）/ 443" as ECS {
+  node "Nginx 1.24（HTTPS 终止）\n443 ssl · TLS 1.2/1.3" as Nginx {
+    artifact "server_tokens off\n登录 / 改密 limit_req 10r/m burst 5\nXFF 覆写 remote_addr\n/admin/ 404 + 安全头" as NgPolicy
   }
+
   node "systemd" as Systemd {
-    component "campus-laundry.service\nGunicorn 2 workers\nUnix socket" as Gunicorn
+    component "Gunicorn 27.0.1（WSGI）\n2 workers\nUnix socket" as Gunicorn
     component "campus-laundry-advance.timer\n每分钟 advance_queues" as Timer
   }
+
+  node "Django 5.2.19\nsettings_ecs · DEBUG=False" as Django {
+    artifact "应用代码与 ORM\n业务账号最小权限" as App
+  }
+
   folder "/srv/campus-laundry" as Srv {
-    artifact "releases/<完整SHA>\n(current 原子软链)\ncampus-laundry 用户运行" as Releases
+    artifact "releases/<完整SHA>\n(current 原子软链)\n.venv · staticfiles · REVISION" as Releases
     artifact "staticfiles/\n静态资源" as Static
   }
+
   folder "/etc/campus-laundry (0700 root)" as Etc {
     artifact "django.env (0600)\ndemo.env (0600)\ntls/ 证书与私钥" as Secrets
   }
-  database "MySQL 8.0.46\n仅 127.0.0.1 socket" as DB {
-    artifact "campus_laundry 运行库\n业务账号仅 DML" as RunDB
-    artifact "test_campus_laundry\n隔离测试库（复测用，用后删）" as TestDB
+
+  rectangle "数据库边界：仅本机回环（不对外暴露 3306）" as DBZone {
+    database "MySQL 8.0.46\n127.0.0.1:3306 / socket" as DB {
+      artifact "campus_laundry 运行库\ncampus_laundry@localhost\n仅 SELECT/INSERT/UPDATE/DELETE" as RunDB
+    }
   }
 }
 
-Users --> Browser
-Browser --> Nginx : HTTPS 443
+Users --> Browser : 使用
+Browser --> Nginx : HTTPS 443\nTLS 在 Nginx 终止
+OpsHost --> ECS : SSH 22（仅公钥）\n运维 / 发布 / 回滚
+OpsHost ..> RunDB : mysqldump 备份\n（SSH 后在 ECS 本机执行，不直连数据库）
 Nginx --> Static : /static/ 直接读取
-Nginx --> Gunicorn : Unix socket\nHost / XFF / X-Forwarded-Proto 覆写
-Gunicorn --> RunDB : campus_laundry@localhost\nSELECT / INSERT / UPDATE / DELETE
-Timer --> RunDB : advance_queues（DML）
+Nginx --> Gunicorn : HTTP 内部通信\nUnix socket（本机）
+Gunicorn --> Django : WSGI 调用
+Django --> RunDB : MySQL 协议 / ORM\n127.0.0.1:3306 或 socket\ncampus_laundry@localhost（DML）
+Timer --> Django : 触发 manage.py\nadvance_queues
 Releases --> Gunicorn : current 软链提供代码与 venv
-Releases --> Static
+Releases --> Static : 版本内静态文件
 Secrets --> Gunicorn : EnvironmentFile
-Secrets --> Nginx : 证书
-Ops --> ECS : SSH 22（10-hardening.conf\n禁密码登录）
+Secrets --> Nginx : TLS 证书与私钥
 
 note bottom of RunDB
+  安全边界：公网仅 22 / 443；MySQL 仅本机回环。
+  发布/回滚不改变数据库账号权限；迁移 DDL 临时授、立即收。
   回滚口径：应用回切 current 软链，分钟级；
   发布迁移保持向后兼容，数据库默认不回滚。
 end note
