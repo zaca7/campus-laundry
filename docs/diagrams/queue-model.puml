@@ -38,6 +38,8 @@ class QueueNotification {
   id : BigAutoField «PK»
   operation : OneToOne
   message : text
+  + for_student(student)
+  + unread_count(student)
 }
 class QueueNotificationReceipt {
   notification : OneToOne «PK»

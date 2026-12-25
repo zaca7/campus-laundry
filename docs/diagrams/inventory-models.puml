@@ -1,6 +1,5 @@
 @startuml
 title 设备台账与操作记录 · inventory 0001–0010
-hide methods
 hide circle
 skinparam shadowing false
 skinparam nodesep 100
@@ -51,6 +50,7 @@ class Device {
   queue_limit : PositiveSmallIntegerField = 15
   created_at : DateTimeField
   updated_at : DateTimeField
+  + change_status(action, actor, *, state, is_online=None)
 }
 class BuildingManagerAssignment {
   id : BigAutoField «PK»

@@ -5,16 +5,16 @@ left to right direction
 actor "未认证访问者" as U
 actor "已登录用户" as A
 rectangle "滥用场景与对应控制" {
- usecase "M-01 冒用身份" as M1
- usecase "M-02 越权或未经授权的操作" as M2
- usecase "M-03 读取或变更他人记录" as M3
- usecase "M-04 输入改变查询或页面含义" as M4
- usecase "M-05 非法或重复取得资格" as M5
- usecase "会话、登录节流" as C1
- usecase "角色、楼栋、CSRF 与审计" as C2
- usecase "按本人筛选" as C3
- usecase "校验、参数绑定、转义" as C4
- usecase "事务内重检期限与唯一性" as C5
+ usecase "M-01 冒用身份" as M1 <<misuse>>
+ usecase "M-02 越权或未经授权的操作" as M2 <<misuse>>
+ usecase "M-03 读取或变更他人记录" as M3 <<misuse>>
+ usecase "M-04 输入改变查询或页面含义" as M4 <<misuse>>
+ usecase "M-05 非法或重复取得资格" as M5 <<misuse>>
+ usecase "C1 登录节流、锁定与会话时限" as C1
+ usecase "C2 角色、楼栋、CSRF 与审计" as C2
+ usecase "C3 按本人过滤" as C3
+ usecase "C4 校验、ORM 参数绑定与转义" as C4
+ usecase "C5 事务内重检期限与唯一性" as C5
 }
 U --> M1
 A --> M2
@@ -26,4 +26,9 @@ C2 ..> M2 : 缓解
 C3 ..> M3 : 缓解
 C4 ..> M4 : 缓解
 C5 ..> M5 : 缓解
+note right of M1 : 对策：统一失败提示、5 次失败锁 10 分钟、\n绝对 2 小时会话、仅密钥运维\n→ SEC-REQ-01/02/08
+note right of M2 : 对策：角色与楼栋核验、POST + CSRF、\n同事务审计与越权 403\n→ SEC-REQ-03/07/11
+note right of M3 : 对策：查询按本人或授权楼栋过滤，\n通知仅收件人可读\n→ SEC-REQ-04/12
+note right of M4 : 对策：服务端校验、ORM 参数绑定、\n模板自动转义与严格 CSP\n→ SEC-REQ-05/06
+note right of M5 : 对策：锁内复核当次资格、服务器期限、\n容量与唯一约束\n→ SEC-REQ-09/10/13
 @enduml
