@@ -319,6 +319,33 @@ class AccountManagementTests(TestCase):
         self.assertEqual(user_model.objects.count(), before)
         self.assertFalse(AccountChange.objects.exists())
 
+    def test_malformed_csv_quotes_reject_entire_batch(self):
+        client = self.logistics_client(csrf=True)
+        for suffix in ("", '"extra'):
+            with self.subTest(suffix=suffix):
+                content = (
+                    "username,role,password\n"
+                    f"batch_first,student,{INITIAL_PASSWORD}\n"
+                    f'batch_second,manager,"{INITIAL_PASSWORD}{suffix}\n'
+                    f"batch_last,student,{INITIAL_PASSWORD}\n"
+                )
+                response = self.post_import(client, content)
+                self.assertContains(response, "第 3 行：CSV 格式有误")
+                self.assertNotContains(response, INITIAL_PASSWORD)
+                self.assertFalse(get_user_model().objects.filter(username__startswith="batch_").exists())
+                self.assertFalse(AccountChange.objects.exists())
+
+    def test_quoted_csv_password_preserves_comma_and_escaped_quote(self):
+        client = self.logistics_client(csrf=True)
+        content = (
+            "username,role,password\r\n"
+            f'batch_quoted,student,"{INITIAL_PASSWORD},""end"\r\n'
+        )
+        response = self.post_import(client, content, follow=True)
+        self.assertContains(response, "已批量导入 1 个账号")
+        user = get_user_model().objects.get(username="batch_quoted")
+        self.assertTrue(user.check_password(f'{INITIAL_PASSWORD},"end'))
+
     def test_batch_import_requires_logistics_and_csrf(self):
         user_model = get_user_model()
         content = f"username,role,password\nbatch_blocked,student,{INITIAL_PASSWORD}\n"
