@@ -95,3 +95,7 @@ python -m bandit -r src/ -f html -o test/bandit.html
 ## 统一验证批（2026-12-25，`61b6fe7`）
 
 12-24 之后合并的快速发布批次（检修保位展示、5 秒静默轮询、预计占用下限 1 秒迁移 `inventory/0010`、账号管理导航、营业时段仅后勤、调队仅楼栋管理员）统一在 `main@61b6fe7` 上复扫（bandit==1.9.4，`-r src/ -lll`）：**62 个 .py 文件（新增 `inventory/0010_expected_usage_min_1.py`）、3,256 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0；[HTML 报告](bandit.html)由同一命令重新生成。
+
+## 复核修正复扫（2026-12-25，`f09b41e`）
+
+文档与实现复核修正 `src/inventory/views.py` 的设备列表入队显示与调队目标筛选容量口径后，在 `main@f09b41e` 上以同一命令复跑（bandit==1.9.4，`-r src/ -lll`）：**62 个 .py 文件、3,261 行；高/中/低危 0，各置信度 0，nosec 0，跳过 0**，退出码 0（较 `61b6fe7` 的 3,256 行增加 5 行，来自 `device_list` 与 `transfer_targets` 增加 `queued_count` 容量统计；无新增告警）。[HTML 报告](bandit.html)已用同一命令重新生成。
