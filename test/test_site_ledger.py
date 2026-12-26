@@ -44,6 +44,38 @@ class SiteLedgerTests(TestCase):
             campus=cls.first.room.building.campus, code="ZZ2", name="乙楼"
         )
 
+    def test_building_form_renders_and_updates_campus(self):
+        # FR-02 / F-35：直接 POST 成功也可能掩盖下拉框渲染错误。
+        self.client.force_login(self.logistics)
+        building = self.other_building
+        current = building.campus
+        other = Campus.objects.create(code="EAST", name="东校区")
+        edit_url = ledger_url("site_entry_edit", "building", building.pk)
+        response = self.client.get(self.building_new)
+        for campus in (current, other):
+            self.assertContains(
+                response, f'<option value="{campus.pk}">{campus.name}</option>', html=True
+            )
+        self.assertContains(
+            self.client.get(edit_url),
+            f'<option value="{current.pk}" selected>{current.name}</option>',
+            html=True,
+        )
+
+        data = {"campus": other.pk, "code": building.code, "name": ""}
+        response = self.client.post(edit_url, data)
+        self.assertContains(
+            response, f'<option value="{other.pk}" selected>{other.name}</option>', html=True
+        )
+        building.refresh_from_db()
+        self.assertEqual(building.campus, current)
+        self.assertFalse(SiteLedgerChange.objects.exists())
+
+        data["name"] = building.name
+        self.assertRedirects(self.client.post(edit_url, data), self.list_url)
+        building.refresh_from_db()
+        self.assertEqual(building.campus, other)
+
     def test_logistics_creates_and_edits_with_audit(self):
         # FR-02 / #53 / SEC-REQ-11：快照审计与台账变更同事务
         self.client.force_login(self.logistics)
