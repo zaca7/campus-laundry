@@ -40,17 +40,22 @@ def parse_account_csv(uploaded_file):
     batch_usernames = set()
     data_rows = 0
 
+    reader = csv.reader(io.StringIO(text), strict=True)
+    line = 1
     try:
-        reader = csv.reader(io.StringIO(text))
         header = next(reader, None)
         if header is None:
             raise ValidationError("CSV 文件为空。")
         if [column.strip().lower() for column in header] != CSV_HEADER:
             raise ValidationError("CSV 首行必须是 username,role,password。")
-        for raw_row in reader:
+        while True:
+            # 未闭合的引号可能跨越多行，解析前记录起始行。
+            line = reader.line_num + 1
+            raw_row = next(reader, None)
+            if raw_row is None:
+                break
             if not any(cell.strip() for cell in raw_row):
                 continue
-            line = reader.line_num
             data_rows += 1
             if data_rows > MAX_IMPORT_ROWS:
                 errors.append(f"单次最多导入 {MAX_IMPORT_ROWS} 个账号。")
@@ -102,7 +107,7 @@ def parse_account_csv(uploaded_file):
                     "password": password,
                 })
     except csv.Error as error:
-        raise ValidationError("CSV 格式有误，请检查引号与换行。") from error
+        raise ValidationError(f"第 {line} 行：CSV 格式有误，请检查引号与换行。") from error
 
     if errors:
         raise ValidationError(errors)
