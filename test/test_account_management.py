@@ -218,6 +218,45 @@ class AccountManagementTests(TestCase):
             data["csrfmiddlewaretoken"] = client.cookies[settings.CSRF_COOKIE_NAME].value
         return client.post(self.list_url, data, **extra)
 
+    def test_batch_import_enforces_file_size_in_bytes(self):
+        client = self.logistics_client(csrf=True)
+        # 用空白行补齐文件，保留多字节角色名以区分字节数和字符数。
+        content = (
+            "username,role,password\n"
+            f"size_limit,学生,{INITIAL_PASSWORD}\n"
+        ).encode("utf-8").ljust(64 * 1024, b" ")
+        users = get_user_model().objects
+        before = users.count()
+
+        response = self.post_import(client, content + b" ")
+        self.assertContains(response, "CSV 文件不能超过 64 KB")
+        self.assertNotContains(response, INITIAL_PASSWORD)
+        self.assertEqual(users.count(), before)
+        self.assertFalse(AccountChange.objects.exists())
+
+        response = self.post_import(client, content, follow=True)
+        self.assertContains(response, "已批量导入 1 个账号")
+        self.assertEqual(users.count(), before + 1)
+        student = users.get(username="size_limit")
+        self.assertEqual(get_role(student), Role.STUDENT)
+        change = AccountChange.objects.get()
+        self.assertEqual(change.actor, self.logistics)
+        self.assertEqual(change.target, student)
+        self.assertEqual(change.action, AccountChange.Action.CREATE)
+
+    def test_batch_import_accepts_fifty_accounts_with_blank_lines(self):
+        client = self.logistics_client(csrf=True)
+        usernames = {f"limit_{index:02d}" for index in range(50)}
+        content = "username,role,password\n" + "".join(
+            f"\n{name},student,{INITIAL_PASSWORD}\n" for name in sorted(usernames)
+        )
+        response = self.post_import(client, content, follow=True)
+        self.assertContains(response, "已批量导入 50 个账号")
+        changes = AccountChange.objects.filter(
+            actor=self.logistics, action=AccountChange.Action.CREATE, role=Role.STUDENT,
+        )
+        self.assertCountEqual(changes.values_list("target__username", flat=True), usernames)
+
     def test_logistics_batch_imports_accounts_with_roles_and_audit(self):
         client = self.logistics_client(csrf=True)
         content = (
