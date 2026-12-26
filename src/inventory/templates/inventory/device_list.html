@@ -41,6 +41,7 @@
     {% for message in messages %}
       <p class="inventory-feedback {{ message.tags }}" role="status">{{ message }}</p>
     {% endfor %}
+    <p class="inventory-feedback warning" data-access-notice role="alert" hidden></p>
 
     {% if role == "student" and not form.errors %}
       <div hidden data-notification-source

@@ -57,8 +57,6 @@ class BusinessSessionTests(TestCase):
             user=cls.users[Role.BUILDING_MANAGER], building=room.building
         )
         management = [
-            reverse("inventory:room_hours_list"),
-            reverse("inventory:room_hours", args=[room.pk]),
             reverse("inventory:device_queue", args=[device.pk]),
             reverse("inventory:device_audit", args=[device.pk]),
             reverse("inventory:device_audit", args=[device.pk]) + "?log=queue",
@@ -76,6 +74,8 @@ class BusinessSessionTests(TestCase):
                 reverse("inventory:device_defaults"),
                 reverse("inventory:manager_assignments"),
                 reverse("inventory:site_ledger"),
+                reverse("inventory:room_hours_list"),
+                reverse("inventory:room_hours", args=[room.pk]),
                 *management,
             ],
         }

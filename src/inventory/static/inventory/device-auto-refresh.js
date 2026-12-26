@@ -5,6 +5,7 @@ const notificationPopup = document.querySelector("[data-notification-popup]");
 const notificationMessage = document.querySelector("[data-notification-popup-message]");
 const notificationCount = document.querySelector("[data-notification-popup-count]");
 const notificationClose = document.querySelector("[data-notification-popup-close]");
+const accessNotice = document.querySelector("[data-access-notice]");
 
 let timer = null;
 let busy = false;
@@ -43,6 +44,18 @@ function stopPolling() {
   }
 }
 
+function clearRestrictedContent() {
+  for (const block of document.querySelectorAll(".inventory-filter, [data-auto-refresh]")) {
+    block.remove();
+  }
+}
+
+function showAccessNotice(message) {
+  if (!accessNotice) return;
+  accessNotice.textContent = message;
+  accessNotice.hidden = false;
+}
+
 function normalizedHtml(element) {
   // 每次渲染的 CSRF 隐藏令牌随机变化，比较内容前统一成占位符，避免状态没变也整体替换 DOM。
   return element.outerHTML.replace(
@@ -79,6 +92,13 @@ async function refreshStatus() {
     if (response.status === 401 || response.status === 403) {
       stopped = true;
       stopPolling();
+      // 权限或会话失效后不得继续展示旧筛选、队列与设备操作表单。
+      clearRestrictedContent();
+      showAccessNotice(
+        response.status === 403
+          ? "当前查看权限已变更，请返回工作台重新选择设备。"
+          : "登录状态已失效，请重新登录。",
+      );
       return;
     }
     if (!response.ok) {

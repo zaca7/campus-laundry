@@ -86,6 +86,24 @@ class ManagerAssignmentTests(TestCase):
         response = manager_client.get(self.list_url)
         self.assertNotContains(response, "乙栋洗衣机")
 
+    def test_filtered_auto_refresh_after_revocation_denies_access(self):
+        BuildingManagerAssignment.objects.create(user=self.manager, building=self.building_b)
+        manager_client = Client()
+        manager_client.force_login(self.manager)
+        filtered_url = f"{self.list_url}?building={self.building_b.pk}"
+        response = manager_client.get(filtered_url, HTTP_X_REQUESTED_WITH="auto-refresh")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "乙栋洗衣机")
+        self.assertContains(response, "data-access-notice")
+
+        BuildingManagerAssignment.objects.filter(
+            user=self.manager, building=self.building_b
+        ).delete()
+        response = manager_client.get(filtered_url, HTTP_X_REQUESTED_WITH="auto-refresh")
+        self.assertEqual(response.status_code, 403)
+        self.assertNotContains(response, "乙栋洗衣机", status_code=403)
+        self.assertNotContains(response, "宿舍乙栋", status_code=403)
+
     def test_only_logistics_can_open_or_change_assignments(self):
         # SEC-REQ-03, #3
         assignment = BuildingManagerAssignment.objects.create(user=self.manager, building=self.building_a)
