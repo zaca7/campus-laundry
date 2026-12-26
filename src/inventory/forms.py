@@ -8,7 +8,7 @@ from .models import Building, Campus, Device, DeviceDefaults, LaundryRoom
 
 class BuildingChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, building):
-        return f"{building.campus.name} · {building.name}"
+        return building.location_label
 
 
 class RoomSelect(forms.Select):
@@ -23,7 +23,7 @@ class RoomChoiceField(forms.ModelChoiceField):
     widget = RoomSelect
 
     def label_from_instance(self, room):
-        return f"{room.building.campus.name} · {room.building.name} · {room.name}"
+        return room.location_label
 
 
 class DeviceFilterForm(forms.Form):

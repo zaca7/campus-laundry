@@ -39,7 +39,7 @@
           {% for assignment in assignments %}
             <li>
               <h3>{{ assignment.user.get_username }}</h3>
-              <p>{{ assignment.building.campus.name }} · {{ assignment.building.name }}</p>
+              <p>{{ assignment.building.location_label }}</p>
               <form method="post" action="{% url 'inventory:manager_assignment_remove' assignment.pk %}">
                 {% csrf_token %}
                 <button class="button button-outline" type="submit">解除授权</button>
@@ -57,7 +57,7 @@
         {% for change in history %}
           <li>
             <h3>{{ change.get_action_display }} · {{ change.manager.get_username }}</h3>
-            <p>{{ change.building.campus.name }} · {{ change.building.name }}</p>
+            <p>{{ change.building.location_label }}</p>
             <p>操作人 {{ change.operator.get_username }} · {{ change.created_at|date:"Y-m-d H:i:s" }}</p>
           </li>
         {% empty %}
