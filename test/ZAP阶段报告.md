@@ -103,18 +103,51 @@
 
 ### 2026-12-21 晚候选版被动复扫（28d4f62，组长执行）
 
-当晚部署 `main@28d4f62`（含 #53 台账入口与 PR #86 行锁增强）后，由组长在本机以 ZAP 2.17.1 headless（被动模式）对 `https://116.63.14.96` 复扫。覆盖登录页、登录失败页（POST，探测用户名 `zap-probe`）、根域、设备页重定向、默认 404、`/admin/` 拦截页与静态资源。原始告警 JSON 见 [zap-https-28d4f62.json](zap-https-28d4f62.json)。
+当晚部署 `main@28d4f62`（含 #53 台账入口与 PR #86 行锁增强）后，由组长在本机以 ZAP 2.17.1 headless（被动模式）对 `https://116.63.14.96` 复扫。覆盖登录页、登录失败页（POST，探测用户名 `zap-probe`）、根域、设备页重定向、默认 404、`/admin/` 拦截页与静态资源。归档告警 JSON 见 [zap-https-28d4f62.json](zap-https-28d4f62.json)。
 
 | 对比项 | 12-19 复扫（b084379） | 本次复扫（28d4f62） |
 |---|---|---|
 | 高危 20020（版本/补丁） | 1 类 | 0（服务端已升级，`server_tokens off`） |
 | 中危 10038（缺 CSP） | `/admin/` 与默认错误页 | **0**（业务页与 Django 错误页带 CSP；`/admin/` 由 Nginx 拦截返回 404，本轮补齐 CSP/XFO/HSTS 后归零） |
 | 低危 | 10036（Server 版本头）、10010（csrftoken 无 HttpOnly） | 10010 ×2（Django 默认，#61 已书面接受）；复扫中新见 10035/10021 挂在静态资源，同日补头后归零 |
-| 信息级 | 10031（误报，已人工复现转义）、10109 | 10031（维持误报口径）、10010、10109 ×2、10111 ×2、10112 ×2（归档记录） |
+| 信息级 | 10015 ×14、10031 ×2、10109 ×2 | 10031 ×1（沿用此前转义复核结论）、10109 ×2、10111 ×2、10112 ×2 |
 
 **结论：中高危清零，#35 的关闭条件达成。** 扫描期间产生的 `zap-probe` 失败尝试已从 `LoginAttempt` 删除；未做主动扫描。
 
-### 说明
+### 12 月 19 日三角色扫描的会话与数据清理
 
 - 扫描用的是三类演示账号。结束后已通过应用的退出入口作废这三个会话，旧 Cookie 重放返回 302；探测中的失败登录留下的 3 条 `LoginAttempt` 记录已删除（用户名 `zap-probe` 和一个标记串，都不是真实账号）。三个扫描账号的正常登录记录属于正常留痕，保留。
 - ZAP 的 Home 目录、API 密钥与原始报文只存在于验证端的临时目录，验证结束后删除。本记录不含口令、会话令牌和验证端的公网地址。
+
+## 三轮被动扫描统计复核
+
+2026-12-26 在 `6692dca` 上离线核对归档。按每轮的规则编号去重统计类型，按 `instances` 累加实例，未提供该字段时每条计 1 个。风险等级各列均为实例数。
+
+| 日期与证据 | 明细条数 | 规则类型数 | 高危 | 中危 | 低危 | 信息 | 实例合计 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [12-11](zap-stage-0ee0c35.json) | 20 | 6 | 0 | 4 | 9 | 7 | 20 |
+| [12-19](zap-https-b084379.json) | 53 | 7 | 1 | 2 | 33 | 18 | 54 |
+| [12-21](zap-https-28d4f62.json) | 9 | 5 | 0 | 0 | 2 | 7 | 9 |
+
+12 月 21 日归档中，`summary.informational` 为 5，`alerts` 中标为信息级的记录有 7 条。上表按可逐条核对的明细统计，保留原始摘要。10010 的两个实例均为低危，未重复计入信息级。三轮采集的页面和角色不同，不能仅用实例总数变化判断整改效果。
+
+最后一轮针对 `28d4f62`。自助改密和后勤账号管理在此后上线，见[测试报告 §4.3](测试报告.md)。本次仅复核已有文件，未向部署环境发送请求。
+
+在仓库根目录运行以下 Python 代码可复算各轮的明细条数、类型数、实例总数及风险和规则分布。
+
+```python
+import json
+from collections import Counter
+from pathlib import Path
+
+for path in sorted(Path("test").glob("zap-*.json")):
+    alerts = json.loads(path.read_text(encoding="utf-8"))["alerts"]
+    rules = Counter()
+    risks = Counter()
+    for alert in alerts:
+        rule = alert.get("rule_id") or alert["pluginId"]
+        n = alert.get("instances", 1)
+        rules[str(rule)] += n
+        risks[alert["risk"]] += n
+    print(path.name, len(alerts), len(rules), sum(rules.values()), dict(risks), dict(rules))
+```
