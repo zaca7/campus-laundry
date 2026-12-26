@@ -12,3 +12,7 @@ db.sqlite3-*
 release/中期交流/preview/
 release/终期汇报/preview/
 .qoder-office-pptx-locks/
+# 本地过程材料与课程资料，不随作业仓库提交
+/internal/
+/docs/课程资料/
+
