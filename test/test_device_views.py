@@ -173,6 +173,10 @@ class DeviceViewTests(TestCase):
         self.client.force_login(self.student)
         url = reverse("inventory:device_list")
 
+        page = self.client.get(url)
+        for field_name in ("device_type", "state", "max_queue", "max_wait", "joinable"):
+            self.assertContains(page, f'name="{field_name}"')
+
         response = self.client.get(url, {"device_type": DeviceType.DRYER})
         self.assertContains(response, dryer.name)
         self.assertNotContains(response, self.device_a.name)
@@ -185,6 +189,7 @@ class DeviceViewTests(TestCase):
         response = self.client.get(url, {"max_queue": "0"})
         self.assertContains(response, self.device_a2.name)
         self.assertNotContains(response, self.device_a.name)
+        self.assertContains(response, "清除筛选")
 
         response = self.client.get(url, {"max_wait": "30"})
         self.assertContains(response, self.device_a2.name)
