@@ -104,9 +104,9 @@
                   {% endif %}
                 </div>
                 <dl class="device-details">
-                  <div>
+                  <div class="device-location-field">
                     <dt>位置</dt>
-                    <dd>{{ device.room.location_label }}</dd>
+                    <dd class="device-location"><span>{{ device.room.building.campus.code }} {{ device.room.building.campus.name }}</span><span>{{ device.room.building.code }} {{ device.room.building.name }} · {{ device.room.code }} {{ device.room.name }}</span></dd>
                   </div>
                   {% if not device.is_online %}
                     <div>

@@ -50,7 +50,11 @@ class SiteLabelTests(TestCase):
             "room": other.pk, "asset_tag": "NEW-2", "name": "新设备", "device_type": "WASHER",
         }, follow=True)
         self.assertEqual(Device.objects.get(asset_tag="NEW-2").room, other)
-        self.assertContains(result, "<dd>MAIN 主校区 · A 宿舍甲栋 · A2 一楼洗衣房</dd>", html=True)
+        self.assertContains(
+            result,
+            '<dd class="device-location"><span>MAIN 主校区</span><span>A 宿舍甲栋 · A2 一楼洗衣房</span></dd>',
+            html=True,
+        )
         self.assertNotContains(result, "W-A1")
         self.assertContains(
             result,

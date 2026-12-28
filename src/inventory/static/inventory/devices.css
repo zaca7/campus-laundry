@@ -200,6 +200,16 @@
   margin: 0;
 }
 
+.device-details .device-location-field {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.device-location {
+  display: grid;
+  gap: 0.125rem;
+}
+
 .device-actions {
   margin-block-start: auto;
 }
