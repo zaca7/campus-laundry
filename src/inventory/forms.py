@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from accounts.roles import Role
+from queues.models import QueueState
 
 from .models import (
     Building,
@@ -93,6 +94,41 @@ class DeviceFilterForm(forms.Form):
         if role != Role.STUDENT:
             for field_name in ("device_type", "state", "max_queue", "max_wait", "joinable"):
                 self.fields.pop(field_name)
+
+    def has_active_filters(self):
+        return any(self[name].value() for name in self.fields)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        building = cleaned_data.get("building")
+        room = cleaned_data.get("room")
+        if building and room and room.building_id != building.pk:
+            self.add_error("room", "请选择该楼栋内的洗衣房，或选择全部洗衣房。")
+        return cleaned_data
+
+
+class UsageLogFilterForm(forms.Form):
+    building = BuildingChoiceField(
+        queryset=None, label="楼栋", empty_label="全部楼栋", required=False
+    )
+    room = RoomChoiceField(
+        queryset=None, label="洗衣房", empty_label="全部洗衣房", required=False
+    )
+    state = forms.ChoiceField(
+        required=False,
+        choices=[("", "全部状态"), *QueueState.choices],
+        label="记录状态",
+    )
+    device_type = forms.ChoiceField(
+        required=False,
+        choices=[("", "全部类型"), *DeviceType.choices],
+        label="设备类型",
+    )
+
+    def __init__(self, data, buildings, rooms):
+        super().__init__(data)
+        self.fields["building"].queryset = buildings
+        self.fields["room"].queryset = rooms
 
     def has_active_filters(self):
         return any(self[name].value() for name in self.fields)

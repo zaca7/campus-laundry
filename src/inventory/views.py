@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from accounts.roles import Role, get_role
+from queues.history import decorate_usage_entry
 from queues.models import QueueEntry, QueueNotification, QueueOperation, QueueState
 from queues.services import (
     estimated_wait,
@@ -25,6 +26,7 @@ from .forms import (
     DeviceDefaultsForm,
     DeviceFilterForm,
     ManagerAssignmentForm,
+    UsageLogFilterForm,
     QueueTimingForm,
     RoomHoursForm,
 )
@@ -192,6 +194,91 @@ def device_list(request):
             "form": form, "role": role, "rows": rows, "current_queue": current_queue,
             "unread_notifications": unread_notifications, "latest_unread": latest_unread,
         },
+    )
+
+
+@login_required
+@require_safe
+def usage_log(request):
+    role = get_role(request.user)
+    if role not in (Role.STUDENT, Role.BUILDING_MANAGER, Role.LOGISTICS):
+        raise PermissionDenied
+
+    assignments = []
+    buildings = Building.objects.select_related("campus").order_by("campus__code", "code")
+    if role == Role.BUILDING_MANAGER:
+        assignments = list(
+            BuildingManagerAssignment.objects.filter(user=request.user)
+            .select_related("building__campus")
+            .order_by("building__campus__code", "building__code")
+        )
+        buildings = buildings.filter(pk__in=[assignment.building_id for assignment in assignments])
+    building_ids = buildings.order_by().values("pk")
+    rooms = (
+        LaundryRoom.objects.filter(building_id__in=building_ids)
+        .select_related("building__campus")
+        .order_by("building__campus__code", "building__code", "code")
+    )
+    form = UsageLogFilterForm(request.GET, buildings, rooms)
+    if not form.is_valid():
+        if form.has_error("building", "invalid_choice") or form.has_error(
+            "room", "invalid_choice"
+        ):
+            raise PermissionDenied
+        return render(
+            request, "inventory/usage_log.html", {"form": form, "role": role}, status=400
+        )
+
+    entries = QueueEntry.objects.select_related(
+        "student", "device__room__building__campus"
+    )
+    if role == Role.STUDENT:
+        entries = entries.filter(student=request.user)
+    elif role == Role.BUILDING_MANAGER:
+        if assignments:
+            scope = Q()
+            for assignment in assignments:
+                scope |= Q(
+                    device__room__building_id=assignment.building_id,
+                    created_at__gte=assignment.created_at,
+                )
+            entries = entries.filter(scope)
+        else:
+            entries = entries.none()
+
+    if building := form.cleaned_data["building"]:
+        entries = entries.filter(device__room__building=building)
+    if room := form.cleaned_data["room"]:
+        entries = entries.filter(device__room=room)
+    if state := form.cleaned_data["state"]:
+        entries = entries.filter(state=state)
+    if device_type := form.cleaned_data["device_type"]:
+        entries = entries.filter(device__device_type=device_type)
+
+    operations = QueueOperation.objects.select_related(
+        "actor", "previous_device__room__building", "next_device__room__building"
+    ).order_by("created_at", "pk")
+    entries = entries.prefetch_related(
+        Prefetch("operations", queryset=operations)
+    ).order_by("-created_at", "-pk")
+    page = Paginator(entries, 20).get_page(request.GET.get("page"))
+    visible_building_ids = (
+        {assignment.building_id for assignment in assignments}
+        if role == Role.BUILDING_MANAGER
+        else None
+    )
+    own_student_id = request.user.pk if role == Role.STUDENT else None
+    for entry in page:
+        decorate_usage_entry(
+            entry,
+            role=role,
+            visible_building_ids=visible_building_ids,
+            own_student_id=own_student_id,
+        )
+    return render(
+        request,
+        "inventory/usage_log.html",
+        {"form": form, "role": role, "page": page},
     )
 
 

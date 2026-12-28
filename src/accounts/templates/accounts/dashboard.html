@@ -17,6 +17,11 @@
     {% endfor %}
     <nav class="workspace-navigation dashboard-navigation" aria-label="工作台">
       <a href="{% url 'inventory:device_list' %}">查看洗衣设备</a>
+      {% if role == "student" %}
+        <a href="{% url 'inventory:usage_log' %}">我的使用记录</a>
+      {% else %}
+        <a href="{% url 'inventory:usage_log' %}">使用记录</a>
+      {% endif %}
       {% if role == "logistics" %}
         <a href="{% url 'accounts:account_list' %}">账号管理</a>
       {% else %}

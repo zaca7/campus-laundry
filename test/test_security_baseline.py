@@ -35,7 +35,8 @@ ROUTES = {
     "accounts:home": [], "accounts:login": [], "accounts:logout": [],
     "accounts:password_change": [],
     "accounts:logistics": [], "accounts:building_manager": [], "accounts:student": [],
-    "inventory:device_list": [], "inventory:device_create": [], "inventory:device_defaults": [],
+    "inventory:device_list": [], "inventory:usage_log": [],
+    "inventory:device_create": [], "inventory:device_defaults": [],
         "inventory:manager_assignments": [], "inventory:manager_assignment_remove": [ASSIGNMENT],
     "inventory:site_ledger": [], "inventory:site_ledger_history": [],
     "inventory:site_entry_new": ["campus"],
@@ -172,7 +173,8 @@ class SecurityBaselineTests(TestCase):
         self.assertIsNone(join_queue(self.student, self.device_a.pk))
         shared = [
             ("accounts:password_change", []),
-            ("inventory:device_list", []), ("inventory:device_audit", [self.device_a.pk]),
+            ("inventory:device_list", []), ("inventory:usage_log", []),
+            ("inventory:device_audit", [self.device_a.pk]),
             ("inventory:device_audit", [self.device_a.pk], {"log": "queue"}),
             ("inventory:device_queue", [self.device_a.pk]), ("inventory:site_ledger_history", []),
         ]

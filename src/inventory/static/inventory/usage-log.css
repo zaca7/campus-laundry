@@ -1,0 +1,137 @@
+.usage-record-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-record {
+  padding: clamp(1rem, 3vw, 1.375rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.usage-record-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.usage-record-device {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.usage-record-location {
+  display: grid;
+  gap: 0.125rem;
+  margin-block-start: 0.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.usage-state {
+  flex: none;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #e9ebe8;
+  color: #45534c;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.usage-state:is([data-state="WAITING"], [data-state="CALLED"]) {
+  background: #e5edf6;
+  color: #254b70;
+}
+
+.usage-state:is([data-state="IN_USE"], [data-state="COMPLETED"]) {
+  background: #e2f1e7;
+  color: #235345;
+}
+
+.usage-state[data-state="HELD"] {
+  background: #fff1d8;
+  color: #704511;
+}
+
+.usage-state:is([data-state="CANCELLED"], [data-state="EXPIRED"]) {
+  background: #ecebe7;
+  color: #5b5a54;
+}
+
+.usage-state[data-state="FAULT_TERMINATED"] {
+  background: #fff0ec;
+  color: #982e27;
+}
+
+.usage-record-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0.9rem 0 0;
+}
+
+.usage-record-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.usage-record-facts dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.usage-record-facts dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.usage-timeline {
+  margin-block-start: 0.9rem;
+}
+
+.usage-timeline summary {
+  color: var(--accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.usage-timeline ol {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-timeline li {
+  display: grid;
+  gap: 0.15rem;
+  padding-inline-start: 0.85rem;
+  border-inline-start: 2px solid var(--line);
+  font-size: 0.95rem;
+}
+
+.usage-timeline time {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.usage-event-action {
+  font-weight: 700;
+}
+
+.usage-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block-start: 1rem;
+}

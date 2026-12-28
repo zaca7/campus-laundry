@@ -1,0 +1,123 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+
+{% block title %}{% if role == "student" %}我的使用记录{% else %}区域使用记录{% endif %}{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
+  <link rel="stylesheet" href="{% static 'inventory/usage-log.css' %}">
+  <script src="{% static 'inventory/device-filters.js' %}" defer></script>
+{% endblock %}
+
+{% block header_action %}
+  <form action="{% url 'accounts:logout' %}" method="post">
+    {% csrf_token %}
+    <button type="submit" class="button button-outline">退出登录</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+  <div class="workspace inventory">
+    <section class="inventory-heading" aria-labelledby="usage-title">
+      <a href="{% url 'inventory:device_list' %}">返回洗衣设备</a>
+      <h1 id="usage-title">{% if role == "student" %}我的使用记录{% else %}区域使用记录{% endif %}</h1>
+      <p>
+        {% if role == "student" %}查看本人的排队与使用历史，展开记录可查看完整流程。
+        {% elif role == "building_manager" %}查看当前授权楼栋内的使用记录，仅显示获权之后的记录。
+        {% else %}查看全部区域的使用记录。{% endif %}
+      </p>
+    </section>
+
+    <form class="inventory-filter" method="get" action="{% url 'inventory:usage_log' %}" aria-label="筛选使用记录">
+      {% for field in form %}
+        <div class="form-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <div class="filter-actions">
+        <button type="submit" class="button button-primary">筛选</button>
+        {% if form.has_active_filters %}
+          <a href="{% url 'inventory:usage_log' %}">清除筛选</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if not form.errors %}
+      <section class="usage-log-results" aria-labelledby="usage-results-title">
+        <header class="inventory-results-header">
+          <h2 id="usage-results-title">使用记录</h2>
+          <p>共 {{ page.paginator.count }} 条</p>
+        </header>
+        {% if page.object_list %}
+          <ul class="usage-record-list" role="list">
+            {% for entry in page %}
+              <li class="usage-record">
+                <div class="usage-record-summary">
+                  <div>
+                    <p class="usage-record-device">{{ entry.device.name }} · {{ entry.device.asset_tag }} · {{ entry.device.get_device_type_display }}</p>
+                    <p class="usage-record-location">
+                      <span>{{ entry.device.room.building.campus.code }} {{ entry.device.room.building.campus.name }}</span>
+                      <span>{{ entry.device.room.building.code }} {{ entry.device.room.building.name }} · {{ entry.device.room.code }} {{ entry.device.room.name }}</span>
+                    </p>
+                  </div>
+                  <span class="usage-state" data-state="{{ entry.state }}">{{ entry.get_state_display }}</span>
+                </div>
+                <dl class="usage-record-facts">
+                  {% if role != "student" %}
+                    <div><dt>学生</dt><dd>{{ entry.student.get_username }}</dd></div>
+                  {% endif %}
+                  <div><dt>入队时间</dt><dd>{{ entry.created_at|date:"Y-m-d H:i:s" }}</dd></div>
+                  {% if entry.started_at %}
+                    <div><dt>开始使用</dt><dd>{{ entry.started_at|date:"Y-m-d H:i:s" }}</dd></div>
+                  {% endif %}
+                  {% if entry.ended_at %}
+                    <div><dt>结束时间</dt><dd>{{ entry.ended_at|date:"Y-m-d H:i:s" }}</dd></div>
+                  {% endif %}
+                  {% if entry.duration %}
+                    <div><dt>使用时长</dt><dd>{{ entry.duration }}</dd></div>
+                  {% endif %}
+                  {% if entry.end_action %}
+                    <div><dt>结束方式</dt><dd>{{ entry.end_action }}</dd></div>
+                  {% endif %}
+                </dl>
+                <details class="usage-timeline">
+                  <summary>查看流程记录（{{ entry.timeline|length }} 条）</summary>
+                  {% if entry.timeline %}
+                    <ol>
+                      {% for event in entry.timeline %}
+                        <li>
+                          <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"Y-m-d H:i:s" }}</time>
+                          <span class="usage-event-action">{{ event.action_label }}</span>
+                          <span>{{ event.actor_label }}</span>
+                          <span>{{ event.transition }}</span>
+                          {% if event.transfer_path %}
+                            <span>设备 {{ event.transfer_path }}</span>
+                          {% endif %}
+                        </li>
+                      {% endfor %}
+                    </ol>
+                  {% else %}
+                    <p class="queue-note">暂无流程记录。</p>
+                  {% endif %}
+                </details>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="inventory-empty">
+            {% if form.has_active_filters %}当前筛选条件下没有匹配的记录。{% else %}暂无使用记录。{% endif %}
+          </p>
+        {% endif %}
+        {% if page.has_other_pages %}
+          <nav class="usage-pagination" aria-label="使用记录分页">
+            {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">上一页</a>{% endif %}
+            <span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span>
+            {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">下一页</a>{% endif %}
+          </nav>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
