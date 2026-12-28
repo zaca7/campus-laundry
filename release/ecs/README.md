@@ -70,7 +70,7 @@ REVOKE CREATE, ALTER, DROP, INDEX, REFERENCES ON `campus_laundry`.* FROM 'campus
 
 ## 初始化验收数据
 
-在独立测试库用以下脚本建立两栋楼、各一台设备和三个业务角色的账号。以额外学生账号复核排队顺延和并发。用 root 可读的 `/etc/campus-laundry/demo.env` 提供四个口令变量 `DEMO_LOGISTICS_PASSWORD`、`DEMO_MANAGER_PASSWORD`、`DEMO_STUDENT_PASSWORD`、`DEMO_STUDENT2_PASSWORD`（当前演示环境四个账号统一为同一演示口令，只存服务器）。脚本可重复执行并保留已存在账号的口令。
+在独立测试库用以下脚本建立两栋楼、各一台设备和三个业务角色的账号。以额外学生账号复核排队顺延和并发。用 root 可读的 `/etc/campus-laundry/demo.env` 提供四个口令变量 `DEMO_LOGISTICS_PASSWORD`、`DEMO_MANAGER_PASSWORD`、`DEMO_STUDENT_PASSWORD`、`DEMO_STUDENT2_PASSWORD`（当前演示环境四个账号统一为同一演示口令，只存服务器）。脚本可重复执行并保留已存在账号的口令。该脚本生成最小验收布局；当前线上演示环境已另行重建为 A/B 两园区、4 楼栋、9 台设备，管理员绑定 A 园区 A1、A2 两栋楼（账号保留），脚本不重建该布局。
 
 ```bash
 systemd-run --wait --pipe --collect --uid=campus-laundry --gid=www-data \
@@ -81,7 +81,7 @@ systemd-run --wait --pipe --collect --uid=campus-laundry --gid=www-data \
   < "$release_dir/release/ecs/bootstrap_test_data.py"
 ```
 
-验收使用 `logistics`、`manager`、`student1` 和 `student2`。楼栋管理员仅有 A 楼授权。
+验收使用 `logistics`、`manager`、`student1` 和 `student2`。最小验收脚本中楼栋管理员仅有 A 楼授权；线上演示管理员绑定 A 园区 A1、A2 两栋楼。
 
 ## 启动服务
 
