@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{% static 'inventory/devices.css' %}">
   <script src="{% static 'inventory/device-filters.js' %}" defer></script>
   <script src="{% static 'inventory/device-auto-refresh.js' %}" defer></script>
+  <script src="{% static 'inventory/device-photos.js' %}" defer></script>
 {% endblock %}
 
 {% block header_action %}
@@ -93,11 +94,15 @@
             {% with device=row.device actions=row.actions %}
               <li class="device-card">
                 <div class="device-card-heading">
-                  {% if device.device_type == "DRYER" %}
-                    <img class="device-image" src="{% static 'inventory/device-dryer.svg' %}" alt="{{ device.get_device_type_display }}图片" width="80" height="80">
-                  {% else %}
-                    <img class="device-image" src="{% static 'inventory/device-washer.svg' %}" alt="{{ device.get_device_type_display }}图片" width="80" height="80">
-                  {% endif %}
+                  <button type="button" class="device-image-button" data-device-photo
+                          data-photo-caption="{{ device.name }} · {{ device.get_device_type_display }}"
+                          aria-label="放大查看 {{ device.name }} 的设备图片">
+                    {% if device.device_type == "DRYER" %}
+                      <img class="device-image" src="{% static 'inventory/device-dryer.jpg' %}" alt="{{ device.get_device_type_display }}实拍图" width="80" height="80">
+                    {% else %}
+                      <img class="device-image" src="{% static 'inventory/device-washer.jpg' %}" alt="{{ device.get_device_type_display }}实拍图" width="80" height="80">
+                    {% endif %}
+                  </button>
                   <div class="device-card-title">
                     <p class="device-type">{{ device.get_device_type_display }} · {{ device.asset_tag }}</p>
                     <h3>{{ device.name }}</h3>
@@ -175,4 +180,12 @@
       </section>
     {% endif %}
   </div>
+
+  <dialog class="photo-dialog" data-photo-dialog aria-labelledby="photo-dialog-caption">
+    <div class="photo-dialog-body">
+      <button type="button" class="photo-dialog-close" data-photo-dialog-close aria-label="关闭图片预览">×</button>
+      <img class="photo-dialog-image" data-photo-dialog-image alt="">
+      <p class="photo-dialog-caption" id="photo-dialog-caption" data-photo-dialog-caption></p>
+    </div>
+  </dialog>
 {% endblock %}

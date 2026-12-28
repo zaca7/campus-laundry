@@ -151,11 +151,92 @@
   gap: 0.75rem;
 }
 
-.device-image {
+.device-image-button {
   display: block;
   inline-size: 5rem;
   block-size: 5rem;
+  padding: 0;
+  border: 1px solid var(--line);
   border-radius: 1rem;
+  background: #fff;
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.device-image-button:hover {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgba(35, 83, 69, 0.18);
+}
+
+.device-image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.photo-dialog {
+  inline-size: min(92vw, 40rem);
+  max-inline-size: none;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 70px rgba(20, 40, 32, 0.35);
+}
+
+.photo-dialog::backdrop {
+  background: rgba(18, 31, 25, 0.68);
+}
+
+.photo-dialog-body {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1rem 1.25rem;
+}
+
+.photo-dialog-image {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
+  max-block-size: 70vh;
+  margin-inline: auto;
+  border-radius: 0.875rem;
+  background: #fff;
+}
+
+.photo-dialog-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.photo-dialog-close {
+  position: absolute;
+  inset-block-start: 0.6rem;
+  inset-inline-end: 0.6rem;
+  z-index: 1;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(20, 40, 32, 0.15);
+}
+
+.photo-dialog-close:hover {
+  background: #e9efe8;
 }
 
 .device-card h3 {
