@@ -301,6 +301,10 @@
   margin-block-start: auto;
 }
 
+.device-action-form {
+  display: contents;
+}
+
 .device-actions .button {
   margin-block-start: 0;
   padding-inline: 0.75rem;

@@ -139,23 +139,25 @@
                     <dd>{% include "inventory/operating_hours.html" with opens_at=device.room.opens_at closes_at=device.room.closes_at only %}</dd>
                   </div>
                 </dl>
-                {% if actions %}
-                  <form method="post" class="device-actions" aria-label="管理 {{ device.asset_tag }}">
-                    {% csrf_token %}
-                    {% for action in actions %}
-                      <button class="button button-outline" type="submit"
-                              formaction="{% url 'inventory:device_operation' device.pk action.value %}{% querystring %}">
-                        {{ action.label }}
-                      </button>
-                    {% endfor %}
-                  </form>
-                {% endif %}
-                {% if role != "student" %}
+                {% if actions or role != "student" %}
                   <div class="device-actions">
-                    <a href="{% url 'inventory:device_queue' device.pk %}{% querystring %}">{% if role == "building_manager" %}排队与调队{% else %}查看排队{% endif %}</a>
-                    <a href="{% url 'inventory:device_audit' device.pk %}">操作审计</a>
-                    {% if role == "building_manager" %}
-                      <a href="{% url 'inventory:queue_timing' device.pk %}{% querystring %}">排队时限</a>
+                    {% if actions %}
+                      <form method="post" class="device-action-form" aria-label="管理 {{ device.asset_tag }}">
+                        {% csrf_token %}
+                        {% for action in actions %}
+                          <button class="button button-outline" type="submit"
+                                  formaction="{% url 'inventory:device_operation' device.pk action.value %}{% querystring %}">
+                            {{ action.label }}
+                          </button>
+                        {% endfor %}
+                      </form>
+                    {% endif %}
+                    {% if role != "student" %}
+                      <a href="{% url 'inventory:device_queue' device.pk %}{% querystring %}">{% if role == "building_manager" %}排队与调队{% else %}查看排队{% endif %}</a>
+                      <a href="{% url 'inventory:device_audit' device.pk %}">操作审计</a>
+                      {% if role == "building_manager" %}
+                        <a href="{% url 'inventory:queue_timing' device.pk %}{% querystring %}">排队时限</a>
+                      {% endif %}
                     {% endif %}
                   </div>
                 {% endif %}
