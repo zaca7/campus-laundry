@@ -80,6 +80,8 @@ class DeviceViewTests(TestCase):
         self.assertContains(response, "设备已登记")
         self.assertContains(response, "乙一洗衣房")
         self.assertContains(response, "D-NEW")
+        self.assertContains(response, "inventory/device-dryer.svg")
+        self.assertContains(response, "inventory/device-washer.svg")
         device = Device.objects.get(asset_tag="D-NEW")
         self.assertEqual(device.room, self.room_b)
         self.assertEqual(device.room.building, self.building_b)

@@ -93,7 +93,12 @@
             {% with device=row.device actions=row.actions %}
               <li class="device-card">
                 <div class="device-card-heading">
-                  <div>
+                  {% if device.device_type == "DRYER" %}
+                    <img class="device-image" src="{% static 'inventory/device-dryer.svg' %}" alt="{{ device.get_device_type_display }}图片" width="80" height="80">
+                  {% else %}
+                    <img class="device-image" src="{% static 'inventory/device-washer.svg' %}" alt="{{ device.get_device_type_display }}图片" width="80" height="80">
+                  {% endif %}
+                  <div class="device-card-title">
                     <p class="device-type">{{ device.get_device_type_display }} · {{ device.asset_tag }}</p>
                     <h3>{{ device.name }}</h3>
                   </div>
