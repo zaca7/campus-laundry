@@ -15,15 +15,15 @@
     {% for message in messages %}
       <p class="account-notice" role="status">{{ message }}</p>
     {% endfor %}
-    <nav class="workspace-navigation" aria-label="工作台">
+    <nav class="workspace-navigation dashboard-navigation" aria-label="工作台">
       <a href="{% url 'inventory:device_list' %}">查看洗衣设备</a>
       {% if role == "logistics" %}
-        · <a href="{% url 'accounts:account_list' %}">账号管理</a>
+        <a href="{% url 'accounts:account_list' %}">账号管理</a>
       {% else %}
-        · <a href="{% url 'accounts:password_change' %}">账号管理</a>
+        <a href="{% url 'accounts:password_change' %}">账号管理</a>
       {% endif %}
       {% if role == "student" %}
-        · <a href="{% url 'queues:notifications' %}">站内通知{% if unread_notifications %}（{{ unread_notifications }} 条未读）{% endif %}</a>
+        <a href="{% url 'queues:notifications' %}">站内通知{% if unread_notifications %}（{{ unread_notifications }} 条未读）{% endif %}</a>
       {% endif %}
     </nav>
     <div class="account-panel">
