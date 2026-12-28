@@ -16,16 +16,16 @@
     {% endfor %}
     {% for campus in campuses %}
       <section class="account-panel">
-        <h2>{{ campus.code }} {{ campus.name }}
+        <h2>{{ campus.display_label }}
           <a href="{% url 'inventory:site_entry_edit' kind='campus' entry_id=campus.pk %}">编辑</a>
         </h2>
         {% for building in campus.buildings.all %}
-          <h3>{{ building.code }} {{ building.name }}
+          <h3>{{ building.display_label }}
             <a href="{% url 'inventory:site_entry_edit' kind='building' entry_id=building.pk %}">编辑</a>
           </h3>
           <ul class="assignment-list">
             {% for room in building.laundry_rooms.all %}
-              <li>{{ room.code }} {{ room.name }}
+              <li>{{ room.display_label }}
                 · <a href="{% url 'inventory:site_entry_edit' kind='room' entry_id=room.pk %}">编辑</a>
               </li>
             {% empty %}

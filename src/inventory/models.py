@@ -9,12 +9,32 @@ from django.db.models import F, Q
 from accounts.roles import Role
 
 
+def format_site_label(code, name):
+    code = (code or "").strip()
+    name = (name or "").strip()
+    if not code:
+        return name
+    if not name:
+        return code
+    if name.startswith(code):
+        return name
+    return f"{code} {name}"
+
+
 class Campus(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     code = models.CharField(max_length=32, unique=True)
     name = models.CharField(max_length=100)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def display_label(self):
+        return format_site_label(self.code, self.name)
+
+    @property
+    def location_label(self):
+        return self.display_label
 
     def __str__(self):
         return self.name
@@ -36,8 +56,12 @@ class Building(models.Model):
         ]
 
     @property
+    def display_label(self):
+        return format_site_label(self.code, self.name)
+
+    @property
     def location_label(self):
-        return f"{self.campus.code} {self.campus.name} · {self.code} {self.name}"
+        return f"{self.campus.display_label} · {self.display_label}"
 
     def __str__(self):
         return self.name
@@ -73,8 +97,12 @@ class LaundryRoom(models.Model):
         ]
 
     @property
+    def display_label(self):
+        return format_site_label(self.code, self.name)
+
+    @property
     def location_label(self):
-        return f"{self.building.location_label} · {self.code} {self.name}"
+        return f"{self.building.location_label} · {self.display_label}"
 
     def __str__(self):
         return self.name

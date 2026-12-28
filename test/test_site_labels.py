@@ -19,6 +19,14 @@ class SiteLabelTests(TestCase):
     def setUp(self):
         self.client.force_login(self.logistics)
 
+    def test_site_labels_do_not_repeat_code_already_in_name(self):
+        campus = Campus.objects.create(code="X", name="X园区")
+        building = Building.objects.create(campus=campus, code="X1", name="X1 号楼")
+        room = LaundryRoom.objects.create(building=building, code="R01", name="R01 洗衣房")
+        self.assertEqual(campus.display_label, "X园区")
+        self.assertEqual(building.location_label, "X园区 · X1 号楼")
+        self.assertEqual(room.location_label, "X园区 · X1 号楼 · R01 洗衣房")
+
     def test_assignment_distinguishes_identical_buildings_across_campuses(self):
         # FR-02 / F-32：楼栋代码仅在园区内唯一。
         campus = Campus.objects.create(code="EAST", name="主校区")

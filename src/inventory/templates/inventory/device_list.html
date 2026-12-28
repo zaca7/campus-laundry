@@ -117,7 +117,7 @@
                 <dl class="device-details">
                   <div class="device-location-field">
                     <dt>位置</dt>
-                    <dd class="device-location"><span>{{ device.room.building.campus.code }} {{ device.room.building.campus.name }}</span><span>{{ device.room.building.code }} {{ device.room.building.name }} · {{ device.room.code }} {{ device.room.name }}</span></dd>
+                    <dd class="device-location"><span>{{ device.room.building.campus.display_label }}</span><span>{{ device.room.building.display_label }} · {{ device.room.display_label }}</span></dd>
                   </div>
                   {% if not device.is_online %}
                     <div>

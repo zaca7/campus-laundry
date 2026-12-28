@@ -58,8 +58,8 @@
                   <div>
                     <p class="usage-record-device">{{ entry.device.name }} · {{ entry.device.asset_tag }} · {{ entry.device.get_device_type_display }}</p>
                     <p class="usage-record-location">
-                      <span>{{ entry.device.room.building.campus.code }} {{ entry.device.room.building.campus.name }}</span>
-                      <span>{{ entry.device.room.building.code }} {{ entry.device.room.building.name }} · {{ entry.device.room.code }} {{ entry.device.room.name }}</span>
+                      <span>{{ entry.device.room.building.campus.display_label }}</span>
+                      <span>{{ entry.device.room.building.display_label }} · {{ entry.device.room.display_label }}</span>
                     </p>
                   </div>
                   <span class="usage-state" data-state="{{ entry.state }}">{{ entry.get_state_display }}</span>

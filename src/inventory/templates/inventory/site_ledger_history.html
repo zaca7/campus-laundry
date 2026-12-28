@@ -22,8 +22,8 @@
             <td>{{ row.change.operator.get_username }}</td>
             <td>{{ row.change.get_target_display }}</td>
             <td>{{ row.change.get_action_display }}</td>
-            <td>{% if row.before %}{% if row.before.hidden %}（无权查看）{% else %}{{ row.before.code }} {{ row.before.name }}{% endif %}{% else %}—{% endif %}</td>
-            <td>{% if row.after %}{% if row.after.hidden %}（无权查看）{% else %}{{ row.after.code }} {{ row.after.name }}{% endif %}{% else %}—{% endif %}</td>
+            <td>{% if row.before %}{% if row.before.hidden %}（无权查看）{% else %}{{ row.before_label }}{% endif %}{% else %}—{% endif %}</td>
+            <td>{% if row.after %}{% if row.after.hidden %}（无权查看）{% else %}{{ row.after_label }}{% endif %}{% else %}—{% endif %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="6">暂无涉及已授权楼栋的台账变更。</td></tr>

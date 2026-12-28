@@ -43,6 +43,7 @@ from .models import (
     DeviceState,
     LaundryRoom,
     LaundryRoom,
+    format_site_label,
 )
 from .services import (
     apply_device_defaults,
@@ -536,8 +537,18 @@ def room_hours(request, room_id):
 LEDGER_KIND_LABELS = {"campus": "园区", "building": "楼栋", "room": "洗衣房"}
 
 
+def _ledger_snapshot_label(snapshot):
+    if not snapshot or snapshot.get("hidden"):
+        return None
+    return format_site_label(snapshot.get("code"), snapshot.get("name"))
+
+
 def _ledger_change_text(before, after):
-    parts = [f"{snap['code']} {snap['name']}" for snap in (before, after) if snap]
+    parts = [
+        _ledger_snapshot_label(snap)
+        for snap in (before, after)
+        if _ledger_snapshot_label(snap)
+    ]
     return " → ".join(parts)
 
 
@@ -598,7 +609,13 @@ def site_ledger_history(request):
             after = _ledger_side(event.after, event.new_building_id in allowed)
         else:
             before, after = event.before, event.after
-        rows.append({"change": event, "before": before, "after": after})
+        rows.append({
+            "change": event,
+            "before": before,
+            "after": after,
+            "before_label": _ledger_snapshot_label(before),
+            "after_label": _ledger_snapshot_label(after),
+        })
     return render(
         request,
         "inventory/site_ledger_history.html",
