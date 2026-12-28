@@ -18,8 +18,10 @@ from inventory.models import (
     DeviceAction,
     DeviceOperation,
     DeviceState,
+    DeviceType,
     LaundryRoom,
 )
+from queues.models import QueueEntry
 
 
 def create_account(username, role):
@@ -147,6 +149,83 @@ class DeviceViewTests(TestCase):
 
         mismatch = self.client.get(url, {"building": self.building_a.pk, "room": self.room_b.pk})
         self.assertContains(mismatch, "请选择该楼栋内的洗衣房", status_code=400)
+
+    def test_student_filters_by_type_state_queue_wait_and_joinable(self):
+        for room in (self.room_a, self.room_a2, self.room_b):
+            room.opens_at = None
+            room.closes_at = None
+            room.save(update_fields=["opens_at", "closes_at"])
+        self.device_a.queue_limit = 5
+        self.device_a.save(update_fields=["queue_limit"])
+        for index in range(5):
+            QueueEntry.objects.create(
+                student=create_account(f"waiting-{index}", Role.STUDENT),
+                device=self.device_a,
+            )
+        dryer = Device.objects.create(
+            room=self.room_b,
+            asset_tag="D-B1",
+            name="乙栋烘干机",
+            device_type=DeviceType.DRYER,
+            state=DeviceState.IN_USE,
+            is_online=True,
+        )
+        self.client.force_login(self.student)
+        url = reverse("inventory:device_list")
+
+        response = self.client.get(url, {"device_type": DeviceType.DRYER})
+        self.assertContains(response, dryer.name)
+        self.assertNotContains(response, self.device_a.name)
+        self.assertNotContains(response, self.device_a2.name)
+
+        response = self.client.get(url, {"state": DeviceState.IN_USE})
+        self.assertContains(response, dryer.name)
+        self.assertNotContains(response, self.device_a.name)
+
+        response = self.client.get(url, {"max_queue": "0"})
+        self.assertContains(response, self.device_a2.name)
+        self.assertNotContains(response, self.device_a.name)
+
+        response = self.client.get(url, {"max_wait": "30"})
+        self.assertContains(response, self.device_a2.name)
+        self.assertNotContains(response, self.device_a.name)
+
+        response = self.client.get(url, {"joinable": "yes"})
+        self.assertContains(response, self.device_a2.name)
+        self.assertContains(response, dryer.name)
+        self.assertNotContains(response, self.device_a.name)
+
+        response = self.client.get(url, {
+            "building": self.building_a.pk,
+            "joinable": "yes",
+            "max_wait": "0",
+        })
+        self.assertContains(response, self.device_a2.name)
+        self.assertNotContains(response, self.device_a.name)
+        self.assertNotContains(response, dryer.name)
+
+    def test_student_rejects_invalid_extra_filters(self):
+        self.client.force_login(self.student)
+        url = reverse("inventory:device_list")
+        for filters in (
+            {"device_type": "OTHER"},
+            {"state": "OTHER"},
+            {"max_queue": "4"},
+            {"max_wait": "20"},
+            {"joinable": "maybe"},
+        ):
+            with self.subTest(filters=filters):
+                response = self.client.get(url, filters)
+                self.assertEqual(response.status_code, 400)
+                for device in (self.device_a, self.device_a2, self.device_b):
+                    self.assertNotContains(response, device.name, status_code=400)
+
+    def test_extra_student_filters_are_not_shown_to_management_roles(self):
+        self.client.force_login(self.manager_a)
+        response = self.client.get(reverse("inventory:device_list"))
+        self.assertNotContains(response, 'name="device_type"')
+        self.assertNotContains(response, 'name="max_queue"')
+        self.assertNotContains(response, 'name="max_wait"')
 
     def test_device_filters_bind_location_values_as_query_parameters(self):
         # S-05 / SEC-REQ-05

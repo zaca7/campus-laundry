@@ -15,8 +15,12 @@ from inventory.models import BuildingManagerAssignment, Device, DeviceAction, De
 from .models import QueueAction, QueueEntry, QueueNotification, QueueOperation, QueueState
 
 
+def estimated_wait_minutes(device, people_ahead):
+    return (people_ahead * device.expected_usage_seconds + 59) // 60
+
+
 def estimated_wait(device, people_ahead):
-    minutes = (people_ahead * device.expected_usage_seconds + 59) // 60
+    minutes = estimated_wait_minutes(device, people_ahead)
     hours, minutes = divmod(minutes, 60)
     if hours and minutes:
         return f"{hours} 小时 {minutes} 分钟"

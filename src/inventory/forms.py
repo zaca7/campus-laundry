@@ -3,7 +3,15 @@ from django.contrib.auth import get_user_model
 
 from accounts.roles import Role
 
-from .models import Building, Campus, Device, DeviceDefaults, LaundryRoom
+from .models import (
+    Building,
+    Campus,
+    Device,
+    DeviceDefaults,
+    DeviceState,
+    DeviceType,
+    LaundryRoom,
+)
 
 
 class BuildingChoiceField(forms.ModelChoiceField):
@@ -33,11 +41,61 @@ class DeviceFilterForm(forms.Form):
     room = RoomChoiceField(
         queryset=None, label="洗衣房", empty_label="全部洗衣房", required=False
     )
+    device_type = forms.ChoiceField(
+        required=False,
+        choices=[("", "全部类型"), *DeviceType.choices],
+        label="设备类型",
+    )
+    state = forms.ChoiceField(
+        required=False,
+        choices=[
+            ("", "全部状态"),
+            (DeviceState.IDLE, DeviceState.IDLE.label),
+            (DeviceState.IN_USE, DeviceState.IN_USE.label),
+            (DeviceState.MAINTENANCE, DeviceState.MAINTENANCE.label),
+            (DeviceState.UNKNOWN, DeviceState.UNKNOWN.label),
+        ],
+        label="设备状态",
+    )
+    max_queue = forms.ChoiceField(
+        required=False,
+        choices=[
+            ("", "不限"),
+            ("0", "0 人（无需排队）"),
+            ("3", "3 人以内"),
+            ("5", "5 人以内"),
+            ("10", "10 人以内"),
+        ],
+        label="排队人数",
+    )
+    max_wait = forms.ChoiceField(
+        required=False,
+        choices=[
+            ("", "不限"),
+            ("0", "无需等待"),
+            ("15", "15 分钟以内"),
+            ("30", "30 分钟以内"),
+            ("60", "1 小时以内"),
+            ("120", "2 小时以内"),
+        ],
+        label="预计等待",
+    )
+    joinable = forms.ChoiceField(
+        required=False,
+        choices=[("", "不限"), ("yes", "仅看当前可排队")],
+        label="排队状态",
+    )
 
-    def __init__(self, data, buildings, rooms):
+    def __init__(self, data, buildings, rooms, *, role):
         super().__init__(data)
         self.fields["building"].queryset = buildings
         self.fields["room"].queryset = rooms
+        if role != Role.STUDENT:
+            for field_name in ("device_type", "state", "max_queue", "max_wait", "joinable"):
+                self.fields.pop(field_name)
+
+    def has_active_filters(self):
+        return any(self[name].value() for name in self.fields)
 
     def clean(self):
         cleaned_data = super().clean()

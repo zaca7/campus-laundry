@@ -12,7 +12,13 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from accounts.roles import Role, get_role
 from queues.models import QueueEntry, QueueNotification, QueueOperation, QueueState
-from queues.services import estimated_wait, join_block_reason, operating_window, people_ahead
+from queues.services import (
+    estimated_wait,
+    estimated_wait_minutes,
+    join_block_reason,
+    operating_window,
+    people_ahead,
+)
 
 from .forms import (
     DeviceCreateForm,
@@ -53,8 +59,21 @@ from .services import (
 )
 
 
+FILTER_QUERY_NAMES = (
+    "building",
+    "room",
+    "device_type",
+    "state",
+    "max_queue",
+    "max_wait",
+    "joinable",
+)
+
+
 def redirect_to_device_list(request):
-    filters = {name: request.GET[name] for name in ("building", "room") if request.GET.get(name)}
+    filters = {
+        name: request.GET[name] for name in FILTER_QUERY_NAMES if request.GET.get(name)
+    }
     return HttpResponseRedirect(reverse("inventory:device_list", query=filters))
 
 
@@ -72,7 +91,7 @@ def device_list(request):
         .select_related("building__campus")
         .order_by("building__campus__code", "building__code", "code")
     )
-    form = DeviceFilterForm(request.GET, buildings, rooms)
+    form = DeviceFilterForm(request.GET, buildings, rooms, role=role)
     if not form.is_valid():
         if form.has_error("building", "invalid_choice") or form.has_error(
             "room", "invalid_choice"
@@ -136,13 +155,34 @@ def device_list(request):
     if room := form.cleaned_data["room"]:
         devices = devices.filter(room=room)
 
+    max_queue = None
+    max_wait = None
+    joinable = False
+    if role == Role.STUDENT:
+        if device_type := form.cleaned_data["device_type"]:
+            devices = devices.filter(device_type=device_type)
+        if state := form.cleaned_data["state"]:
+            devices = devices.filter(state=state)
+        if form.cleaned_data["max_queue"]:
+            max_queue = int(form.cleaned_data["max_queue"])
+        if form.cleaned_data["max_wait"]:
+            max_wait = int(form.cleaned_data["max_wait"])
+        joinable = form.cleaned_data["joinable"] == "yes"
+
     rows = []
     for device in devices:
         row = {"device": device, "actions": available_device_actions(device, role)}
         if role == Role.STUDENT:
+            if max_queue is not None and device.queue_size > max_queue:
+                continue
+            if max_wait is not None and estimated_wait_minutes(device, device.queue_size) > max_wait:
+                continue
+            join_reason = join_block_reason(device, device.queued_count, local_now)
+            if joinable and join_reason is not None:
+                continue
             row.update(
                 estimate=estimated_wait(device, device.queue_size),
-                join_block_reason=join_block_reason(device, device.queued_count, local_now),
+                join_block_reason=join_reason,
             )
         rows.append(row)
     return render(

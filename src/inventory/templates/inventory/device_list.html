@@ -76,7 +76,7 @@
       {% endfor %}
       <div class="filter-actions">
         <button type="submit" class="button button-primary">筛选</button>
-        {% if form.building.value or form.room.value %}
+        {% if form.has_active_filters %}
           <a href="{% url 'inventory:device_list' %}">清除筛选</a>
         {% endif %}
       </div>
@@ -177,7 +177,11 @@
             {% endfor %}
           </ul>
         {% else %}
-          <p class="inventory-empty">当前范围内没有可查看的设备。</p>
+          {% if form.has_active_filters %}
+            <p class="inventory-empty">当前筛选条件下没有匹配的设备。</p>
+          {% else %}
+            <p class="inventory-empty">当前范围内没有可查看的设备。</p>
+          {% endif %}
         {% endif %}
       </section>
     {% endif %}
